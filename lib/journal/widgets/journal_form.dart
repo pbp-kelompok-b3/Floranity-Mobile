@@ -35,6 +35,7 @@ class JournalForm extends StatefulWidget {
 }
 
 class _JournalFormState extends State<JournalForm> {
+  static const _unlinkedPlant = 0;
   final _form = GlobalKey<FormState>();
   static const _fields = {
     'plant_name': ('Nama tanaman', 150),
@@ -104,7 +105,7 @@ class _JournalFormState extends State<JournalForm> {
   }
 
   Future<void> _save() async {
-    if (_saving || !_form.currentState!.validate()) return;
+    if (_saving || _form.currentState?.validate() != true) return;
     setState(() {
       _saving = true;
       _error = null;
@@ -248,16 +249,15 @@ class _JournalFormState extends State<JournalForm> {
                           Icons.event_note_outlined,
                           'Rincian aktivitas',
                           [
-                            DropdownButtonFormField<int?>(
-                              key: ValueKey(_plant),
+                            DropdownButtonFormField<int>(
                               isExpanded: true,
-                              initialValue: _plant,
+                              initialValue: _plant ?? _unlinkedPlant,
                               decoration: const InputDecoration(
                                 labelText: 'Tanaman koleksi',
                               ),
                               items: [
                                 const DropdownMenuItem(
-                                  value: null,
+                                  value: _unlinkedPlant,
                                   child: Text('Tanpa tautan koleksi'),
                                 ),
                                 for (final plant in widget.plants)
@@ -271,8 +271,8 @@ class _JournalFormState extends State<JournalForm> {
                               onChanged: _saving
                                   ? null
                                   : (id) => setState(() {
-                                      _plant = id;
-                                      if (id != null) {
+                                      _plant = id == _unlinkedPlant ? null : id;
+                                      if (_plant != null) {
                                         final plant = widget.plants.firstWhere(
                                           (plant) => plant['id'] == id,
                                         );

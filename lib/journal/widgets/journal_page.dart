@@ -23,6 +23,7 @@ class _JournalPageState extends State<JournalPage> {
   String _plant = '';
   String? _error;
   bool _busy = false;
+  bool _filteredResults = false;
   List<JournalData> _logs = [];
   List<JournalData> _plants = [];
   JournalData _choices = {};
@@ -55,6 +56,7 @@ class _JournalPageState extends State<JournalPage> {
             _plants = [];
             _choices = {};
             _search.clear();
+            _filteredResults = false;
             _plant = _activity = _health = '';
           }
         });
@@ -63,27 +65,37 @@ class _JournalPageState extends State<JournalPage> {
   }
 
   Future<void> _load() async {
-    final choices = await _api.choices();
-    final plants = await _api.plants();
-    if (!mounted) return;
-    if (!plants.any((plant) => plant['id'].toString() == _plant)) _plant = '';
-    final logs = await _api.logs({
-      if (_search.text.trim().isNotEmpty) 'q': _search.text.trim(),
-      if (_activity.isNotEmpty) 'activity': _activity,
-      if (_health.isNotEmpty) 'health_status': _health,
-      if (_plant.isNotEmpty) 'plant': _plant,
-    });
-    if (mounted) {
+    final search = _search.text.trim();
+    try {
+      final choices = await _api.choices();
+      final plants = await _api.plants();
+      if (!mounted) return;
+      final plant = plants.any((item) => item['id'].toString() == _plant)
+          ? _plant
+          : '';
+      final query = {
+        if (search.isNotEmpty) 'q': search,
+        if (_activity.isNotEmpty) 'activity': _activity,
+        if (_health.isNotEmpty) 'health_status': _health,
+        if (plant.isNotEmpty) 'plant': plant,
+      };
+      final logs = await _api.logs(query);
+      if (!mounted) return;
       setState(() {
+        _plant = plant;
         _choices = choices;
         _plants = plants;
         _logs = logs;
+        _filteredResults = query.isNotEmpty;
       });
+    } catch (_) {
+      if (mounted) setState(() => _logs = []);
+      rethrow;
     }
   }
 
   Future<void> _login() async {
-    if (!_loginForm.currentState!.validate()) return;
+    if (_busy || _loginForm.currentState?.validate() != true) return;
     await _run(() async {
       await _api.login(_username.text.trim(), _password.text);
       if (!mounted) return;
@@ -103,7 +115,16 @@ class _JournalPageState extends State<JournalPage> {
         ),
       ),
     );
-    if (mounted && (saved == true || !_api.signedIn)) await _run(_load);
+    if (!mounted) return;
+    if (!_api.signedIn) {
+      await _run(() async {
+        throw const JournalException(
+          'Silakan masuk kembali untuk membuka jurnal.',
+        );
+      });
+    } else if (saved == true) {
+      await _run(_load);
+    }
   }
 
   Future<void> _delete(JournalData log) async {
@@ -218,7 +239,6 @@ class _JournalPageState extends State<JournalPage> {
   );
 
   Widget _content() {
-    // Apus trs ganti fungsi login
     if (!_api.signedIn) return _signIn();
     return RefreshIndicator(
       onRefresh: () => _run(_load),
@@ -248,12 +268,6 @@ class _JournalPageState extends State<JournalPage> {
                     ? null
                     : () => _run(() async {
                         await _api.logout();
-                        if (!mounted) return;
-                        _logs = [];
-                        _plants = [];
-                        _choices = {};
-                        _search.clear();
-                        _plant = _activity = _health = '';
                       }),
                 icon: const Icon(Icons.logout),
               ),
@@ -334,11 +348,11 @@ class _JournalPageState extends State<JournalPage> {
                   const Icon(Icons.eco_outlined, color: JournalStyle.leaf),
                   const SizedBox(height: 8),
                   Text(
-                    _hasFilters
+                    _filteredResults
                         ? 'Tidak ada catatan yang cocok.'
                         : 'Belum ada catatan jurnal.',
                   ),
-                  if (!_hasFilters)
+                  if (!_filteredResults)
                     TextButton(
                       onPressed: _choices.isEmpty ? null : _edit,
                       child: const Text('Buat catatan pertama'),
@@ -351,12 +365,6 @@ class _JournalPageState extends State<JournalPage> {
       ),
     );
   }
-
-  bool get _hasFilters =>
-      _search.text.trim().isNotEmpty ||
-      _plant.isNotEmpty ||
-      _activity.isNotEmpty ||
-      _health.isNotEmpty;
 
   Widget _card(BuildContext context, JournalData log) {
     final occurred = DateTime.parse(log['occurred_at'] as String).toLocal();
@@ -397,9 +405,7 @@ class _JournalPageState extends State<JournalPage> {
               child: photo == null || photo.isEmpty
                   ? placeholder
                   : Image.network(
-                      Uri.parse('${JournalApi.baseUrl}/')
-                          .resolve(photo)
-                          .toString(),
+                      _api.photoUri(photo).toString(),
                       fit: BoxFit.cover,
                       semanticLabel: "Foto ${log['plant_name']}",
                       errorBuilder: (_, _, _) => placeholder,

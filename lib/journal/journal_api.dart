@@ -5,9 +5,7 @@ import 'package:http/http.dart' as http;
 import 'models/journal_data.dart';
 
 class JournalApi {
-  static const baseUrl = String.fromEnvironment(
-    'FLORANITY_BASE_URL',
-  );
+  static const baseUrl = String.fromEnvironment('FLORANITY_BASE_URL');
 
   JournalApi({http.Client? client}) : _client = client ?? http.Client();
 
@@ -77,16 +75,13 @@ class JournalApi {
         _cookies[match[1]!] = match[2]!;
       }
     }
-    final payload =
-        (response.headers['content-type'] ?? '').contains('application/json') &&
-            response.bodyBytes.isNotEmpty
-        ? jsonDecode(utf8.decode(response.bodyBytes))
-        : null;
-    if (response.isRedirect) {
+    if (response.isRedirect ||
+        {301, 302, 303, 307, 308}.contains(response.statusCode)) {
       throw const JournalException(
         'Alamat API dialihkan. Atur FLORANITY_BASE_URL ke alamat server API.',
       );
     }
+    final payload = _responseJson(response);
     if (response.statusCode == 204) return null;
     if (response.statusCode >= 200 &&
         response.statusCode < 300 &&
@@ -112,6 +107,23 @@ class JournalApi {
       _ => 'Permintaan gagal (${response.statusCode}).',
     });
   }
+
+  Object? _responseJson(http.Response response) {
+    final contentType = response.headers['content-type']?.toLowerCase() ?? '';
+    if (!contentType.contains('application/json') ||
+        response.bodyBytes.isEmpty) {
+      return null;
+    }
+    try {
+      return jsonDecode(utf8.decode(response.bodyBytes));
+    } on FormatException {
+      throw JournalException(
+        'Respons API tidak valid (${response.statusCode}).',
+      );
+    }
+  }
+
+  Uri photoUri(String photo) => _apiBase.resolve('../../').resolve(photo);
 
   Future<void> _refreshCsrf() async {
     final result = await _request('GET', 'akun/csrf/') as JournalData;
