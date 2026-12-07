@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:floranity_mobile/akun/akun_page.dart';
 import 'package:floranity_mobile/forum/forum_page.dart';
-import 'package:floranity_mobile/journal/journal_page.dart';
+import 'package:floranity_mobile/journal/widgets/journal_page.dart';
 import 'package:floranity_mobile/koleksi/koleksi_page.dart';
 
 void main() {
@@ -54,7 +54,7 @@ class _MainNavigationPageState extends State<MainNavigationPage> {
       appBar: AppBar(
         title: Text(_titles[_selectedIndex]),
       ),
-      body: _pages[_selectedIndex],
+      body: IndexedStack(index: _selectedIndex, children: _pages),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _selectedIndex,
         onDestinationSelected: (int index) {
