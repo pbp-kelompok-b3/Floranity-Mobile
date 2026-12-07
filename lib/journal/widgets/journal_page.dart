@@ -218,7 +218,8 @@ class _JournalPageState extends State<JournalPage> {
   );
 
   Widget _content() {
-
+    // Apus trs ganti fungsi login
+    if (!_api.signedIn) return _signIn();
     return RefreshIndicator(
       onRefresh: () => _run(_load),
       child: ListView(
