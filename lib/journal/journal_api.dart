@@ -2,7 +2,7 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
-typedef JournalData = Map<String, dynamic>;
+import 'models/journal_data.dart';
 
 class JournalApi {
   static const baseUrl = String.fromEnvironment(

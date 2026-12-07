@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 
-import 'journal_api.dart';
-import 'journal_style.dart';
+import '../journal_api.dart';
+import '../models/journal_data.dart';
+import '../theme/journal_style.dart';
 
 List<DropdownMenuItem<String>> journalOptions(
   JournalData choices,
