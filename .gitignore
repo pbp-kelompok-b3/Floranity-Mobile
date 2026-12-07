@@ -46,4 +46,6 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
-config_dev.json
+
+# Local Flutter configuration
+/config_dev.json
