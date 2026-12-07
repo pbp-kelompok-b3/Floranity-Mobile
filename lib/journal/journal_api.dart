@@ -7,15 +7,40 @@ import 'models/journal_data.dart';
 class JournalApi {
   static const baseUrl = String.fromEnvironment(
     'FLORANITY_BASE_URL',
-    defaultValue: 'https://pws.cs.ui.ac.id/rama.sanjaya/floranity',
   );
 
-  final _client = http.Client();
+  JournalApi({http.Client? client}) : _client = client ?? http.Client();
+
+  static final _apiBase = _parseApiBase();
+  final http.Client _client;
   final _cookies = <String, String>{};
   String? _csrf;
   bool get signedIn => _cookies.containsKey('sessionid');
 
+  static Uri _parseApiBase() {
+    final uri = Uri.tryParse(baseUrl.trim());
+    if (uri == null ||
+        (uri.scheme != 'http' && uri.scheme != 'https') ||
+        uri.host.isEmpty ||
+        uri.hasQuery ||
+        uri.hasFragment ||
+        uri.userInfo.isNotEmpty) {
+      throw const JournalException(
+        'Atur FLORANITY_BASE_URL ke alamat API yang valid di config_dev.json.',
+      );
+    }
+    final path = uri.path.replaceFirst(RegExp(r'/+$'), '');
+    return uri.replace(
+      path: path.endsWith('/api/v1') ? '$path/' : '$path/api/v1/',
+    );
+  }
+
   void close() => _client.close();
+
+  void _clearSession() {
+    _cookies.clear();
+    _csrf = null;
+  }
 
   Future<dynamic> _request(
     String method,
@@ -23,8 +48,7 @@ class JournalApi {
     JournalData? data,
     Map<String, String>? query,
   }) async {
-    final base = baseUrl.replaceFirst(RegExp(r'/+$'), '');
-    final uri = Uri.parse('$base/api/v1/$path').replace(queryParameters: query);
+    final uri = _apiBase.resolve(path).replace(queryParameters: query);
     final request = http.Request(method, uri)..followRedirects = false;
     request.headers['Accept'] = 'application/json';
     if (_cookies.isNotEmpty) {
@@ -34,7 +58,7 @@ class JournalApi {
     }
     if (method != 'GET') {
       request.headers['X-CSRFToken'] = _csrf ?? '';
-      request.headers['Referer'] = '$base/';
+      request.headers['Referer'] = _apiBase.toString();
     }
     if (data != null) {
       request.headers['Content-Type'] = 'application/json';
@@ -58,15 +82,23 @@ class JournalApi {
             response.bodyBytes.isNotEmpty
         ? jsonDecode(utf8.decode(response.bodyBytes))
         : null;
+    if (response.isRedirect) {
+      throw const JournalException(
+        'Alamat API dialihkan. Atur FLORANITY_BASE_URL ke alamat server API.',
+      );
+    }
     if (response.statusCode == 204) return null;
     if (response.statusCode >= 200 &&
         response.statusCode < 300 &&
         payload != null) {
       return payload;
     }
-    if ((response.statusCode == 401 || response.statusCode == 403) &&
-        !path.startsWith('akun/')) {
-      _cookies.clear();
+    if (response.statusCode == 401 ||
+        (response.statusCode == 403 &&
+            payload is Map &&
+            payload['detail'] ==
+                'Authentication credentials were not provided.')) {
+      _clearSession();
       throw const JournalException(
         'Silakan masuk kembali untuk membuka jurnal.',
       );
@@ -83,11 +115,17 @@ class JournalApi {
 
   Future<void> _refreshCsrf() async {
     final result = await _request('GET', 'akun/csrf/') as JournalData;
-    _csrf = result['csrfToken'] as String;
+    final token = result['csrfToken'];
+    if (token is! String ||
+        token.isEmpty ||
+        !_cookies.containsKey('csrftoken')) {
+      throw const JournalException('Token CSRF tidak diterima dari server.');
+    }
+    _csrf = token;
   }
 
   Future<void> login(String username, String password) async {
-    _cookies.clear();
+    _clearSession();
     try {
       await _refreshCsrf();
       await _request(
@@ -95,19 +133,20 @@ class JournalApi {
         'akun/login/',
         data: {'username': username, 'password': password},
       );
-      await _refreshCsrf();
       if (!signedIn) {
         throw const JournalException('Sesi masuk tidak diterima dari server.');
       }
+      await _refreshCsrf();
+      await _request('GET', 'akun/me/');
     } catch (_) {
-      _cookies.clear();
+      _clearSession();
       rethrow;
     }
   }
 
   Future<void> logout() async {
     await _request('POST', 'akun/logout/');
-    _cookies.clear();
+    _clearSession();
   }
 
   Future<JournalData> choices() async =>
