@@ -9,11 +9,15 @@ enum KoleksiSort { terbaru, nama, lama }
 class KoleksiTab extends StatefulWidget {
   const KoleksiTab({
     super.key,
+    this.items,
     required this.onSelectTanaman,
+    this.onLongPressTanaman,
     this.onExploreCatalog,
   });
 
+  final List<TanamanItem>? items;
   final ValueChanged<TanamanItem> onSelectTanaman;
+  final ValueChanged<TanamanItem>? onLongPressTanaman;
   final VoidCallback? onExploreCatalog;
 
   @override
@@ -31,9 +35,11 @@ class _KoleksiTabState extends State<KoleksiTab> {
     super.dispose();
   }
 
+  List<TanamanItem> get _sourceItems => widget.items ?? sampleTanamanList;
+
   List<TanamanItem> get _filteredItems {
     final q = _query.trim().toLowerCase();
-    final items = sampleTanamanList.where((item) {
+    final items = _sourceItems.where((item) {
       if (q.isEmpty) return true;
       return item.namaPanggilan.toLowerCase().contains(q) ||
           item.namaIlmiah.toLowerCase().contains(q) ||
@@ -75,7 +81,7 @@ class _KoleksiTabState extends State<KoleksiTab> {
   @override
   Widget build(BuildContext context) {
     final items = _filteredItems;
-    final totalCatatan = sampleTanamanList.fold<int>(
+    final totalCatatan = _sourceItems.fold<int>(
       0,
       (sum, item) => sum + item.jumlahJurnal,
     );
@@ -106,7 +112,7 @@ class _KoleksiTabState extends State<KoleksiTab> {
                               child: _SummaryInfoCard(
                                 icon: Icons.yard_outlined,
                                 title: 'Total Koleksi',
-                                value: '${sampleTanamanList.length} tanaman',
+                                value: '${_sourceItems.length} tanaman',
                               ),
                             ),
                             const SizedBox(width: 10),
@@ -284,6 +290,9 @@ class _KoleksiTabState extends State<KoleksiTab> {
                         return TanamanCard(
                           tanaman: tanaman,
                           onTap: () => widget.onSelectTanaman(tanaman),
+                          onLongPress: widget.onLongPressTanaman == null
+                              ? null
+                              : () => widget.onLongPressTanaman!(tanaman),
                         );
                       }, childCount: items.length),
                     ),
