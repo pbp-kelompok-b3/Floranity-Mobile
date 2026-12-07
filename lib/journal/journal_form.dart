@@ -1,0 +1,265 @@
+import 'package:flutter/material.dart';
+
+import 'journal_api.dart';
+
+List<DropdownMenuItem<String>> journalOptions(
+  JournalData choices,
+  String key,
+) => (choices[key] as List? ?? [])
+    .map(
+      (entry) => DropdownMenuItem<String>(
+        value: entry['value'] as String,
+        child: Text(entry['label'] as String),
+      ),
+    )
+    .toList();
+
+class JournalForm extends StatefulWidget {
+  const JournalForm({
+    super.key,
+    required this.api,
+    required this.choices,
+    required this.plants,
+    this.log,
+  });
+
+  final JournalApi api;
+  final JournalData choices;
+  final List<JournalData> plants;
+  final JournalData? log;
+
+  @override
+  State<JournalForm> createState() => _JournalFormState();
+}
+
+class _JournalFormState extends State<JournalForm> {
+  final _form = GlobalKey<FormState>();
+  static const _fields = {
+    'plant_name': ('Nama tanaman', 150),
+    'plant_species': ('Nama ilmiah', 200),
+    'plant_type': ('Jenis tanaman', 100),
+    'water_volume_ml': ('Volume air (mL)', 9),
+    'fertilizer_type': ('Jenis pupuk', 120),
+    'health_tags': ('Pengamatan (pisahkan dengan koma)', 250),
+    'notes': ('Catatan', null),
+  };
+  late final Map<String, TextEditingController> _controllers;
+  late DateTime _occurred;
+  late String? _activity;
+  late String _health;
+  late int? _plant;
+  bool _removePhoto = false;
+  bool _saving = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    final log = widget.log;
+    _controllers = {
+      for (final field in _fields.keys)
+        field: TextEditingController(text: log?[field]?.toString() ?? ''),
+    };
+    _activity = log?['activity'] as String?;
+    _health = log?['health_status'] as String? ?? 'unknown';
+    _plant = log?['plant'] as int?;
+    if (!widget.plants.any((plant) => plant['id'] == _plant)) _plant = null;
+    _occurred = log == null
+        ? DateTime.now()
+        : DateTime.parse(log['occurred_at'] as String).toLocal();
+  }
+
+  @override
+  void dispose() {
+    for (final controller in _controllers.values) {
+      controller.dispose();
+    }
+    super.dispose();
+  }
+
+  Future<void> _pickDate() async {
+    final date = await showDatePicker(
+      context: context,
+      initialDate: _occurred,
+      firstDate: DateTime(_occurred.year < 1900 ? _occurred.year : 1900),
+      lastDate: DateTime(_occurred.year > 2100 ? _occurred.year : 2100, 12, 31),
+    );
+    if (date == null || !mounted) return;
+    final time = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay.fromDateTime(_occurred),
+    );
+    if (time == null || !mounted) return;
+    setState(() {
+      _occurred = DateTime(
+        date.year,
+        date.month,
+        date.day,
+        time.hour,
+        time.minute,
+      );
+    });
+  }
+
+  Future<void> _save() async {
+    if (_saving || !_form.currentState!.validate()) return;
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    try {
+      final fields = <String, dynamic>{
+        for (final entry in _controllers.entries)
+          entry.key: entry.value.text.trim(),
+        'occurred_at': _occurred.toUtc().toIso8601String(),
+        'plant': _plant,
+        'activity': _activity,
+        'health_status': _health,
+        if (_removePhoto) 'remove_photo': true,
+      };
+      final volume = fields['water_volume_ml'] as String;
+      fields['water_volume_ml'] = volume.isEmpty
+          ? null
+          : volume.replaceAll(',', '.');
+      await widget.api.save(widget.log?['id'] as String?, fields);
+      if (mounted) Navigator.pop(context, true);
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _saving = false;
+        _error = journalError(error);
+      });
+    }
+  }
+
+  Widget _field(String key) {
+    final (label, limit) = _fields[key]!;
+    final isWater = key == 'water_volume_ml';
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: TextFormField(
+        enabled: !_saving,
+        controller: _controllers[key],
+        maxLength: limit,
+        maxLines: key == 'notes' ? 4 : 1,
+        keyboardType: isWater
+            ? const TextInputType.numberWithOptions(decimal: true)
+            : null,
+        decoration: InputDecoration(labelText: label, counterText: ''),
+        validator: (value) {
+          final text = value!.trim();
+          if (key == 'plant_name' && text.isEmpty) {
+            return 'Masukkan nama tanaman.';
+          }
+          if (isWater &&
+              text.isNotEmpty &&
+              !RegExp(r'^\d{1,6}([.,]\d{1,2})?$').hasMatch(text)) {
+            return 'Masukkan volume positif dengan maksimal dua angka desimal.';
+          }
+          return null;
+        },
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final localizations = MaterialLocalizations.of(context);
+    final date = localizations.formatMediumDate(_occurred);
+    final time = localizations.formatTimeOfDay(
+      TimeOfDay.fromDateTime(_occurred),
+    );
+    return PopScope(
+      canPop: !_saving,
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(widget.log == null ? 'Tambah catatan' : 'Edit catatan'),
+        ),
+        body: Form(
+          key: _form,
+          child: ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              DropdownButtonFormField<int?>(
+                key: ValueKey(_plant),
+                initialValue: _plant,
+                decoration: const InputDecoration(labelText: 'Tanaman koleksi'),
+                items: [
+                  const DropdownMenuItem(
+                    value: null,
+                    child: Text('Tanpa tautan koleksi'),
+                  ),
+                  for (final plant in widget.plants)
+                    DropdownMenuItem(
+                      value: plant['id'] as int,
+                      child: Text(plant['nama_panggilan'] as String),
+                    ),
+                ],
+                onChanged: _saving
+                    ? null
+                    : (id) => setState(() {
+                        _plant = id;
+                        if (id != null) {
+                          final plant = widget.plants.firstWhere(
+                            (plant) => plant['id'] == id,
+                          );
+                          _controllers['plant_name']!.text =
+                              plant['nama_panggilan'] as String;
+                          _controllers['plant_species']!.text =
+                              plant['nama_ilmiah'] as String? ?? '';
+                        }
+                      }),
+              ),
+              _field('plant_name'),
+              _field('plant_species'),
+              _field('plant_type'),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.event),
+                title: const Text('Waktu aktivitas'),
+                subtitle: Text('$date · $time'),
+                onTap: _saving ? null : _pickDate,
+              ),
+              DropdownButtonFormField<String>(
+                initialValue: _activity,
+                decoration: const InputDecoration(labelText: 'Aktivitas'),
+                items: journalOptions(widget.choices, 'activities'),
+                onChanged: _saving ? null : (value) => _activity = value,
+                validator: (value) => value == null ? 'Pilih aktivitas.' : null,
+              ),
+              _field('water_volume_ml'),
+              _field('fertilizer_type'),
+              DropdownButtonFormField<String>(
+                initialValue: _health,
+                decoration: const InputDecoration(labelText: 'Kondisi tanaman'),
+                items: journalOptions(widget.choices, 'health_statuses'),
+                onChanged: _saving ? null : (value) => _health = value!,
+              ),
+              _field('health_tags'),
+              _field('notes'),
+              if ((widget.log?['photo'] as String?)?.isNotEmpty ?? false)
+                CheckboxListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Hapus foto yang ada'),
+                  value: _removePhoto,
+                  onChanged: _saving
+                      ? null
+                      : (value) => setState(() => _removePhoto = value!),
+                ),
+              if (_error != null)
+                Text(
+                  _error!,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
+              const SizedBox(height: 12),
+              FilledButton(
+                onPressed: _saving ? null : _save,
+                child: Text(_saving ? 'Menyimpan…' : 'Simpan catatan'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

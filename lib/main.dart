@@ -54,7 +54,7 @@ class _MainNavigationPageState extends State<MainNavigationPage> {
       appBar: AppBar(
         title: Text(_titles[_selectedIndex]),
       ),
-      body: _pages[_selectedIndex],
+      body: IndexedStack(index: _selectedIndex, children: _pages),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _selectedIndex,
         onDestinationSelected: (int index) {
