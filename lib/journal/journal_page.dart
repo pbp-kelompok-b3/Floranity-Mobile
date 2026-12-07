@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'journal_api.dart';
 import 'journal_form.dart';
+import 'journal_style.dart';
 
 class JournalPage extends StatefulWidget {
   const JournalPage({super.key});
@@ -153,10 +154,8 @@ class _JournalPageState extends State<JournalPage> {
   Widget _signIn() => ListView(
     padding: const EdgeInsets.all(24),
     children: [
-      Text(
-        'Jurnal Perawatan',
-        style: Theme.of(context).textTheme.headlineSmall,
-      ),
+      Text('Jurnal tanaman', style: JournalStyle.heading),
+      const SizedBox(height: 8),
       const Text('Masuk dengan akun Floranity untuk membuka jurnal tanamanmu.'),
       if (_error != null) _errorText(),
       const SizedBox(height: 20),
@@ -172,6 +171,7 @@ class _JournalPageState extends State<JournalPage> {
               validator: (value) =>
                   value!.trim().isEmpty ? 'Masukkan nama pengguna.' : null,
             ),
+            const SizedBox(height: 12),
             TextFormField(
               enabled: !_busy,
               controller: _password,
@@ -203,8 +203,21 @@ class _JournalPageState extends State<JournalPage> {
   );
 
   @override
-  Widget build(BuildContext context) {
-    if (!_api.signedIn) return _signIn();
+  Widget build(BuildContext context) => Theme(
+    data: JournalStyle.theme(context),
+    child: DecoratedBox(
+      decoration: JournalStyle.background,
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 720),
+          child: _content(),
+        ),
+      ),
+    ),
+  );
+
+  Widget _content() {
+
     return RefreshIndicator(
       onRefresh: () => _run(_load),
       child: ListView(
@@ -212,11 +225,19 @@ class _JournalPageState extends State<JournalPage> {
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
         children: [
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(
-                child: Text(
-                  'Jurnal Perawatan',
-                  style: Theme.of(context).textTheme.headlineSmall,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: const [
+                    Text('Jurnal tanaman', style: JournalStyle.heading),
+                    SizedBox(height: 6),
+                    Text(
+                      'Catatan terbaru tampil lebih dulu.',
+                      style: TextStyle(color: JournalStyle.muted),
+                    ),
+                  ],
                 ),
               ),
               IconButton(
@@ -236,11 +257,13 @@ class _JournalPageState extends State<JournalPage> {
               ),
             ],
           ),
+          const SizedBox(height: 16),
           FilledButton.icon(
             onPressed: _busy || _choices.isEmpty ? null : _edit,
             icon: const Icon(Icons.add),
             label: const Text('Tambah catatan'),
           ),
+          const SizedBox(height: 14),
           TextField(
             controller: _search,
             enabled: !_busy,
@@ -255,25 +278,43 @@ class _JournalPageState extends State<JournalPage> {
               ),
             ),
           ),
-          _filter('Semua tanaman', _plant, [
-            for (final plant in _plants)
-              DropdownMenuItem(
-                value: plant['id'].toString(),
-                child: Text(plant['nama_panggilan'] as String),
-              ),
-          ], (value) => _plant = value),
-          _filter(
-            'Semua aktivitas',
-            _activity,
-            journalOptions(_choices, 'activities'),
-            (value) => _activity = value,
+          const SizedBox(height: 10),
+          Material(
+            color: Colors.white,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+              side: const BorderSide(color: JournalStyle.line),
+            ),
+            child: ExpansionTile(
+              shape: const Border(),
+              collapsedShape: const Border(),
+              leading: const Icon(Icons.tune_outlined),
+              title: const Text('Filter catatan'),
+              childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              children: [
+                _filter('Semua tanaman', _plant, [
+                  for (final plant in _plants)
+                    DropdownMenuItem(
+                      value: plant['id'].toString(),
+                      child: Text(plant['nama_panggilan'] as String),
+                    ),
+                ], (value) => _plant = value),
+                _filter(
+                  'Semua aktivitas',
+                  _activity,
+                  journalOptions(_choices, 'activities'),
+                  (value) => _activity = value,
+                ),
+                _filter(
+                  'Semua kondisi',
+                  _health,
+                  journalOptions(_choices, 'health_statuses'),
+                  (value) => _health = value,
+                ),
+              ],
+            ),
           ),
-          _filter(
-            'Semua kondisi',
-            _health,
-            journalOptions(_choices, 'health_statuses'),
-            (value) => _health = value,
-          ),
+          const SizedBox(height: 14),
           if (_busy) const LinearProgressIndicator(),
           if (_error != null) ...[
             _errorText(),
@@ -283,15 +324,37 @@ class _JournalPageState extends State<JournalPage> {
             ),
           ],
           if (!_busy && _error == null && _logs.isEmpty)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 24),
-              child: Center(child: Text('Tidak ada catatan jurnal.')),
+            Container(
+              decoration: JournalStyle.panel(JournalStyle.soft),
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                children: [
+                  const Icon(Icons.eco_outlined, color: JournalStyle.leaf),
+                  const SizedBox(height: 8),
+                  Text(
+                    _hasFilters
+                        ? 'Tidak ada catatan yang cocok.'
+                        : 'Belum ada catatan jurnal.',
+                  ),
+                  if (!_hasFilters)
+                    TextButton(
+                      onPressed: _choices.isEmpty ? null : _edit,
+                      child: const Text('Buat catatan pertama'),
+                    ),
+                ],
+              ),
             ),
           for (final log in _logs) _card(context, log),
         ],
       ),
     );
   }
+
+  bool get _hasFilters =>
+      _search.text.trim().isNotEmpty ||
+      _plant.isNotEmpty ||
+      _activity.isNotEmpty ||
+      _health.isNotEmpty;
 
   Widget _card(BuildContext context, JournalData log) {
     final occurred = DateTime.parse(log['occurred_at'] as String).toLocal();
@@ -314,38 +377,99 @@ class _JournalPageState extends State<JournalPage> {
       if (log['weather_rainfall_mm'] != null)
         "Hujan ${log['weather_rainfall_mm']} mm",
     ];
-    return Card(
-      clipBehavior: Clip.antiAlias,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+    const placeholder = ColoredBox(
+      color: JournalStyle.soft,
+      child: Center(child: Icon(Icons.eco_outlined, color: JournalStyle.leaf)),
+    );
+    return Container(
+      decoration: JournalStyle.panel(),
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(12),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (photo != null && photo.isNotEmpty)
-            Image.network(
-              Uri.parse('${JournalApi.baseUrl}/').resolve(photo).toString(),
-              height: 150,
-              fit: BoxFit.cover,
-              errorBuilder: (_, _, _) => const SizedBox.shrink(),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(8),
+            child: SizedBox.square(
+              dimension: 64,
+              child: photo == null || photo.isEmpty
+                  ? placeholder
+                  : Image.network(
+                      Uri.parse('${JournalApi.baseUrl}/')
+                          .resolve(photo)
+                          .toString(),
+                      fit: BoxFit.cover,
+                      semanticLabel: "Foto ${log['plant_name']}",
+                      errorBuilder: (_, _, _) => placeholder,
+                    ),
             ),
-          ListTile(
-            title: Text(log['plant_name'] as String),
-            subtitle: Text(
-              "$date · $time\n${log['activity_display']} · ${log['health_status_display']}",
-            ),
-            trailing: PopupMenuButton<String>(
-              enabled: !_busy,
-              onSelected: (action) =>
-                  action == 'edit' ? _edit(log) : _delete(log),
-              itemBuilder: (_) => const [
-                PopupMenuItem(value: 'edit', child: Text('Edit')),
-                PopupMenuItem(value: 'delete', child: Text('Hapus')),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  log['plant_name'] as String,
+                  style: const TextStyle(
+                    color: JournalStyle.leaf,
+                    fontSize: 17,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  "$date, $time · ${log['activity_display']}",
+                  style: const TextStyle(
+                    color: JournalStyle.muted,
+                    fontSize: 13,
+                  ),
+                ),
+                if (log['health_status'] != 'unknown')
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: JournalStyle.soft,
+                        borderRadius: BorderRadius.circular(99),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 9,
+                          vertical: 4,
+                        ),
+                        child: Text(
+                          log['health_status_display'] as String,
+                          style: const TextStyle(color: JournalStyle.leaf),
+                        ),
+                      ),
+                    ),
+                  ),
+                if (details.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text(details.join('\n')),
+                  ),
+                Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    OutlinedButton(
+                      onPressed: _busy ? null : () => _edit(log),
+                      child: const Text('Ubah'),
+                    ),
+                    PopupMenuButton<String>(
+                      tooltip: 'Opsi catatan',
+                      enabled: !_busy,
+                      onSelected: (_) => _delete(log),
+                      itemBuilder: (_) => const [
+                        PopupMenuItem(value: 'delete', child: Text('Hapus')),
+                      ],
+                    ),
+                  ],
+                ),
               ],
             ),
           ),
-          if (details.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-              child: Text(details.join('\n')),
-            ),
         ],
       ),
     );

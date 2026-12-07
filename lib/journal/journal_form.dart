@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'journal_api.dart';
+import 'journal_style.dart';
 
 List<DropdownMenuItem<String>> journalOptions(
   JournalData choices,
@@ -162,6 +163,43 @@ class _JournalFormState extends State<JournalForm> {
     );
   }
 
+  Widget _section(IconData icon, String title, List<Widget> children) =>
+      Container(
+        decoration: JournalStyle.panel(const Color(0xfffffefa)),
+        margin: const EdgeInsets.only(bottom: 12),
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Container(
+                  decoration: BoxDecoration(
+                    color: JournalStyle.soft,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  padding: const EdgeInsets.all(8),
+                  child: Icon(icon, color: JournalStyle.leaf, size: 19),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    title,
+                    style: const TextStyle(
+                      color: JournalStyle.leaf,
+                      fontSize: 17,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            ...children,
+          ],
+        ),
+      );
+
   @override
   Widget build(BuildContext context) {
     final localizations = MaterialLocalizations.of(context);
@@ -169,94 +207,179 @@ class _JournalFormState extends State<JournalForm> {
     final time = localizations.formatTimeOfDay(
       TimeOfDay.fromDateTime(_occurred),
     );
-    return PopScope(
-      canPop: !_saving,
-      child: Scaffold(
-        appBar: AppBar(
-          title: Text(widget.log == null ? 'Tambah catatan' : 'Edit catatan'),
-        ),
-        body: Form(
-          key: _form,
-          child: ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              DropdownButtonFormField<int?>(
-                key: ValueKey(_plant),
-                initialValue: _plant,
-                decoration: const InputDecoration(labelText: 'Tanaman koleksi'),
-                items: [
-                  const DropdownMenuItem(
-                    value: null,
-                    child: Text('Tanpa tautan koleksi'),
-                  ),
-                  for (final plant in widget.plants)
-                    DropdownMenuItem(
-                      value: plant['id'] as int,
-                      child: Text(plant['nama_panggilan'] as String),
+    final editing = widget.log != null;
+    return Theme(
+      data: JournalStyle.theme(context),
+      child: PopScope(
+        canPop: !_saving,
+        child: Scaffold(
+          appBar: AppBar(
+            title: Text(editing ? 'Ubah catatan' : 'Tambah catatan'),
+          ),
+          body: DecoratedBox(
+            decoration: JournalStyle.background,
+            child: Form(
+              key: _form,
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(16, 20, 16, 24),
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 640),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text.rich(
+                          TextSpan(
+                            text: editing
+                                ? 'Perbarui catatan '
+                                : 'Catat perkembangan ',
+                            children: const [
+                              TextSpan(
+                                text: 'tanamanmu.',
+                                style: TextStyle(color: JournalStyle.olive),
+                              ),
+                            ],
+                          ),
+                          style: JournalStyle.heading,
+                        ),
+                        const SizedBox(height: 20),
+                        _section(
+                          Icons.event_note_outlined,
+                          'Rincian aktivitas',
+                          [
+                            DropdownButtonFormField<int?>(
+                              key: ValueKey(_plant),
+                              isExpanded: true,
+                              initialValue: _plant,
+                              decoration: const InputDecoration(
+                                labelText: 'Tanaman koleksi',
+                              ),
+                              items: [
+                                const DropdownMenuItem(
+                                  value: null,
+                                  child: Text('Tanpa tautan koleksi'),
+                                ),
+                                for (final plant in widget.plants)
+                                  DropdownMenuItem(
+                                    value: plant['id'] as int,
+                                    child: Text(
+                                      plant['nama_panggilan'] as String,
+                                    ),
+                                  ),
+                              ],
+                              onChanged: _saving
+                                  ? null
+                                  : (id) => setState(() {
+                                      _plant = id;
+                                      if (id != null) {
+                                        final plant = widget.plants.firstWhere(
+                                          (plant) => plant['id'] == id,
+                                        );
+                                        _controllers['plant_name']!.text =
+                                            plant['nama_panggilan'] as String;
+                                        _controllers['plant_species']!.text =
+                                            plant['nama_ilmiah'] as String? ??
+                                            '';
+                                      }
+                                    }),
+                            ),
+                            const SizedBox(height: 12),
+                            _field('plant_name'),
+                            _field('plant_species'),
+                            _field('plant_type'),
+                            ListTile(
+                              contentPadding: EdgeInsets.zero,
+                              leading: const Icon(Icons.event),
+                              title: const Text('Waktu aktivitas'),
+                              subtitle: Text('$date · $time'),
+                              onTap: _saving ? null : _pickDate,
+                            ),
+                            DropdownButtonFormField<String>(
+                              isExpanded: true,
+                              initialValue: _activity,
+                              decoration: const InputDecoration(
+                                labelText: 'Aktivitas',
+                              ),
+                              items: journalOptions(
+                                widget.choices,
+                                'activities',
+                              ),
+                              onChanged: _saving
+                                  ? null
+                                  : (value) => _activity = value,
+                              validator: (value) =>
+                                  value == null ? 'Pilih aktivitas.' : null,
+                            ),
+                          ],
+                        ),
+                        _section(
+                          Icons.spa_outlined,
+                          'Kesehatan dan perawatan',
+                          [
+                            _field('water_volume_ml'),
+                            _field('fertilizer_type'),
+                            DropdownButtonFormField<String>(
+                              isExpanded: true,
+                              initialValue: _health,
+                              decoration: const InputDecoration(
+                                labelText: 'Kondisi tanaman',
+                              ),
+                              items: journalOptions(
+                                widget.choices,
+                                'health_statuses',
+                              ),
+                              onChanged: _saving
+                                  ? null
+                                  : (value) => _health = value!,
+                            ),
+                            const SizedBox(height: 12),
+                            _field('health_tags'),
+                          ],
+                        ),
+                        _section(Icons.notes_outlined, 'Foto dan catatan', [
+                          _field('notes'),
+                          if ((widget.log?['photo'] as String?)?.isNotEmpty ??
+                              false)
+                            CheckboxListTile(
+                              contentPadding: EdgeInsets.zero,
+                              title: const Text('Hapus foto yang ada'),
+                              value: _removePhoto,
+                              onChanged: _saving
+                                  ? null
+                                  : (value) =>
+                                        setState(() => _removePhoto = value!),
+                            ),
+                        ]),
+                        if (_error != null)
+                          Text(
+                            _error!,
+                            style: TextStyle(
+                              color: Theme.of(context).colorScheme.error,
+                            ),
+                          ),
+                        const SizedBox(height: 12),
+                        FilledButton(
+                          onPressed: _saving ? null : _save,
+                          child: Text(
+                            _saving
+                                ? 'Menyimpan…'
+                                : editing
+                                ? 'Simpan perubahan'
+                                : 'Simpan catatan',
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: _saving
+                              ? null
+                              : () => Navigator.pop(context),
+                          child: const Text('Batal'),
+                        ),
+                      ],
                     ),
-                ],
-                onChanged: _saving
-                    ? null
-                    : (id) => setState(() {
-                        _plant = id;
-                        if (id != null) {
-                          final plant = widget.plants.firstWhere(
-                            (plant) => plant['id'] == id,
-                          );
-                          _controllers['plant_name']!.text =
-                              plant['nama_panggilan'] as String;
-                          _controllers['plant_species']!.text =
-                              plant['nama_ilmiah'] as String? ?? '';
-                        }
-                      }),
-              ),
-              _field('plant_name'),
-              _field('plant_species'),
-              _field('plant_type'),
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.event),
-                title: const Text('Waktu aktivitas'),
-                subtitle: Text('$date · $time'),
-                onTap: _saving ? null : _pickDate,
-              ),
-              DropdownButtonFormField<String>(
-                initialValue: _activity,
-                decoration: const InputDecoration(labelText: 'Aktivitas'),
-                items: journalOptions(widget.choices, 'activities'),
-                onChanged: _saving ? null : (value) => _activity = value,
-                validator: (value) => value == null ? 'Pilih aktivitas.' : null,
-              ),
-              _field('water_volume_ml'),
-              _field('fertilizer_type'),
-              DropdownButtonFormField<String>(
-                initialValue: _health,
-                decoration: const InputDecoration(labelText: 'Kondisi tanaman'),
-                items: journalOptions(widget.choices, 'health_statuses'),
-                onChanged: _saving ? null : (value) => _health = value!,
-              ),
-              _field('health_tags'),
-              _field('notes'),
-              if ((widget.log?['photo'] as String?)?.isNotEmpty ?? false)
-                CheckboxListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('Hapus foto yang ada'),
-                  value: _removePhoto,
-                  onChanged: _saving
-                      ? null
-                      : (value) => setState(() => _removePhoto = value!),
+                  ),
                 ),
-              if (_error != null)
-                Text(
-                  _error!,
-                  style: TextStyle(color: Theme.of(context).colorScheme.error),
-                ),
-              const SizedBox(height: 12),
-              FilledButton(
-                onPressed: _saving ? null : _save,
-                child: Text(_saving ? 'Menyimpan…' : 'Simpan catatan'),
               ),
-            ],
+            ),
           ),
         ),
       ),
