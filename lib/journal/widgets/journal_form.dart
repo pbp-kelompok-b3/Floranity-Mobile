@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../journal_api.dart';
@@ -53,6 +54,17 @@ class _JournalFormState extends State<JournalForm> {
   late int? _plant;
   bool _removePhoto = false;
   bool _saving = false;
+  bool _confirmingDiscard = false;
+  late final List<Object?> _originalDraft;
+
+  List<Object?> get _draft => [
+    for (final controller in _controllers.values) controller.text,
+    _occurred,
+    _activity,
+    _health,
+    _plant,
+    _removePhoto,
+  ];
   String? _error;
 
   @override
@@ -70,6 +82,7 @@ class _JournalFormState extends State<JournalForm> {
     _occurred = log == null
         ? DateTime.now()
         : DateTime.parse(log['occurred_at'] as String).toLocal();
+    _originalDraft = _draft;
   }
 
   @override
@@ -78,6 +91,36 @@ class _JournalFormState extends State<JournalForm> {
       controller.dispose();
     }
     super.dispose();
+  }
+
+  Future<void> _cancel() async {
+    if (_saving || _confirmingDiscard) return;
+    if (listEquals(_originalDraft, _draft)) {
+      Navigator.pop(context);
+      return;
+    }
+
+    _confirmingDiscard = true;
+    final discard = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Buang perubahan?'),
+        content: const Text('Perubahan pada catatan ini belum disimpan.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Buang'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Lanjut mengedit'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted) return;
+    _confirmingDiscard = false;
+    if (discard == true) Navigator.pop(context);
   }
 
   Future<void> _pickDate() async {
@@ -148,7 +191,11 @@ class _JournalFormState extends State<JournalForm> {
         keyboardType: isWater
             ? const TextInputType.numberWithOptions(decimal: true)
             : null,
-        decoration: InputDecoration(labelText: label, counterText: ''),
+        decoration: InputDecoration(
+          labelText: label,
+          counterText: '',
+          helperText: isWater ? 'Opsional. Contoh: 250,5 mL.' : null,
+        ),
         validator: (value) {
           final text = value!.trim();
           if (key == 'plant_name' && text.isEmpty) {
@@ -157,7 +204,7 @@ class _JournalFormState extends State<JournalForm> {
           if (isWater &&
               text.isNotEmpty &&
               !RegExp(r'^\d{1,6}([.,]\d{1,2})?$').hasMatch(text)) {
-            return 'Masukkan volume positif dengan maksimal dua angka desimal.';
+            return 'Masukkan 0–999999,99 mL dengan maksimal dua angka desimal.';
           }
           return null;
         },
@@ -213,7 +260,10 @@ class _JournalFormState extends State<JournalForm> {
     return Theme(
       data: JournalStyle.theme(context),
       child: PopScope(
-        canPop: !_saving,
+        canPop: false,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) _cancel();
+        },
         child: Scaffold(
           appBar: AppBar(
             title: Text(editing ? 'Ubah catatan' : 'Tambah catatan'),
@@ -370,9 +420,7 @@ class _JournalFormState extends State<JournalForm> {
                           ),
                         ),
                         TextButton(
-                          onPressed: _saving
-                              ? null
-                              : () => Navigator.pop(context),
+                          onPressed: _saving ? null : _cancel,
                           child: const Text('Batal'),
                         ),
                       ],

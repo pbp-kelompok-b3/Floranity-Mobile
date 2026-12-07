@@ -23,6 +23,7 @@ class _JournalPageState extends State<JournalPage> {
   String _plant = '';
   String? _error;
   bool _busy = false;
+  String? _pendingDelete;
   bool _filteredResults = false;
   List<JournalData> _logs = [];
   List<JournalData> _plants = [];
@@ -57,6 +58,7 @@ class _JournalPageState extends State<JournalPage> {
             _choices = {};
             _search.clear();
             _filteredResults = false;
+            _pendingDelete = null;
             _plant = _activity = _health = '';
           }
         });
@@ -87,6 +89,9 @@ class _JournalPageState extends State<JournalPage> {
         _plants = plants;
         _logs = logs;
         _filteredResults = query.isNotEmpty;
+        if (!logs.any((log) => log['id'] == _pendingDelete)) {
+          _pendingDelete = null;
+        }
       });
     } catch (_) {
       if (mounted) setState(() => _logs = []);
@@ -102,6 +107,17 @@ class _JournalPageState extends State<JournalPage> {
       _password.clear();
       await _load();
     });
+  }
+
+  void _notice(String message) {
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  void _resetFilters() {
+    _search.clear();
+    _plant = _activity = _health = '';
+    _run(_load);
   }
 
   Future<void> _edit([JournalData? log]) async {
@@ -123,33 +139,20 @@ class _JournalPageState extends State<JournalPage> {
         );
       });
     } else if (saved == true) {
+      _notice(log == null ? 'Catatan ditambahkan.' : 'Perubahan disimpan.');
       await _run(_load);
     }
   }
 
-  Future<void> _delete(JournalData log) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Hapus catatan?'),
-        content: Text('Catatan untuk ${log['plant_name']} akan dihapus.'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Batal'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Hapus'),
-          ),
-        ],
-      ),
-    );
-    if (!mounted || confirmed != true) return;
+  Future<void> _confirmDelete(String id) async {
     await _run(() async {
-      await _api.delete(log['id'] as String);
+      await _api.delete(id);
       if (!mounted) return;
-      setState(() => _logs.removeWhere((item) => item['id'] == log['id']));
+      setState(() {
+        _logs.removeWhere((item) => item['id'] == id);
+        _pendingDelete = null;
+      });
+      _notice('Catatan dihapus.');
     });
   }
 
@@ -212,15 +215,18 @@ class _JournalPageState extends State<JournalPage> {
         onPressed: _busy ? null : _login,
         child: const Text('Masuk'),
       ),
-      if (_busy) const LinearProgressIndicator(),
+      if (_busy) const LinearProgressIndicator(semanticsLabel: 'Memuat jurnal'),
     ],
   );
 
   Widget _errorText() => Padding(
     padding: const EdgeInsets.symmetric(vertical: 8),
-    child: Text(
-      _error!,
-      style: TextStyle(color: Theme.of(context).colorScheme.error),
+    child: Semantics(
+      liveRegion: true,
+      child: Text(
+        _error!,
+        style: TextStyle(color: Theme.of(context).colorScheme.error),
+      ),
     ),
   );
 
@@ -252,10 +258,16 @@ class _JournalPageState extends State<JournalPage> {
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
-                  children: const [
-                    Text('Jurnal tanaman', style: JournalStyle.heading),
-                    SizedBox(height: 6),
-                    Text(
+                  children: [
+                    Semantics(
+                      header: true,
+                      child: Text(
+                        'Jurnal tanaman',
+                        style: JournalStyle.heading,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    const Text(
                       'Catatan terbaru tampil lebih dulu.',
                       style: TextStyle(color: JournalStyle.muted),
                     ),
@@ -306,6 +318,9 @@ class _JournalPageState extends State<JournalPage> {
               collapsedShape: const Border(),
               leading: const Icon(Icons.tune_outlined),
               title: const Text('Filter catatan'),
+              subtitle: _filteredResults
+                  ? const Text('Filter pencarian aktif')
+                  : null,
               childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
               children: [
                 _filter('Semua tanaman', _plant, [
@@ -327,11 +342,16 @@ class _JournalPageState extends State<JournalPage> {
                   journalOptions(_choices, 'health_statuses'),
                   (value) => _health = value,
                 ),
+                TextButton(
+                  onPressed: _busy ? null : _resetFilters,
+                  child: const Text('Atur ulang pencarian dan filter'),
+                ),
               ],
             ),
           ),
           const SizedBox(height: 14),
-          if (_busy) const LinearProgressIndicator(),
+          if (_busy)
+            const LinearProgressIndicator(semanticsLabel: 'Memuat jurnal'),
           if (_error != null) ...[
             _errorText(),
             OutlinedButton(
@@ -354,7 +374,7 @@ class _JournalPageState extends State<JournalPage> {
                   ),
                   if (!_filteredResults)
                     TextButton(
-                      onPressed: _choices.isEmpty ? null : _edit,
+                      onPressed: _busy || _choices.isEmpty ? null : _edit,
                       child: const Text('Buat catatan pertama'),
                     ),
                 ],
@@ -458,23 +478,52 @@ class _JournalPageState extends State<JournalPage> {
                     padding: const EdgeInsets.only(top: 8),
                     child: Text(details.join('\n')),
                   ),
-                Wrap(
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    OutlinedButton(
-                      onPressed: _busy ? null : () => _edit(log),
-                      child: const Text('Ubah'),
-                    ),
-                    PopupMenuButton<String>(
-                      tooltip: 'Opsi catatan',
-                      enabled: !_busy,
-                      onSelected: (_) => _delete(log),
-                      itemBuilder: (_) => const [
-                        PopupMenuItem(value: 'delete', child: Text('Hapus')),
-                      ],
-                    ),
-                  ],
-                ),
+                if (_pendingDelete == log['id']) ...[
+                  const SizedBox(height: 8),
+                  Semantics(
+                    liveRegion: true,
+                    child: const Text('Hapus permanen catatan ini?'),
+                  ),
+                  Wrap(
+                    spacing: 8,
+                    children: [
+                      TextButton(
+                        onPressed: _busy
+                            ? null
+                            : () {
+                                setState(() => _pendingDelete = null);
+                                _notice('Penghapusan dibatalkan.');
+                              },
+                        child: const Text('Urungkan'),
+                      ),
+                      OutlinedButton(
+                        onPressed: _busy
+                            ? null
+                            : () => _confirmDelete(log['id'] as String),
+                        child: const Text('Hapus permanen'),
+                      ),
+                    ],
+                  ),
+                ] else
+                  Wrap(
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      OutlinedButton(
+                        onPressed: _busy ? null : () => _edit(log),
+                        child: const Text('Ubah'),
+                      ),
+                      PopupMenuButton<String>(
+                        tooltip: 'Opsi catatan',
+                        enabled: !_busy,
+                        onSelected: (_) => setState(
+                          () => _pendingDelete = log['id'] as String,
+                        ),
+                        itemBuilder: (_) => const [
+                          PopupMenuItem(value: 'delete', child: Text('Hapus')),
+                        ],
+                      ),
+                    ],
+                  ),
               ],
             ),
           ),
