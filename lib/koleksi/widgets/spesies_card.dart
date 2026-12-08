@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:floranity_mobile/koleksi/config/koleksi_config.dart';
 import 'package:floranity_mobile/koleksi/models/koleksi_preview_data.dart';
 import 'package:floranity_mobile/koleksi/theme/koleksi_theme.dart';
 
@@ -11,6 +12,8 @@ class SpesiesCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final imageUrl = KoleksiConfig.resolveMediaUrl(spesies.gambar);
+
     return Material(
       color: KoleksiColors.surface,
       borderRadius: BorderRadius.circular(16),
@@ -31,9 +34,9 @@ class SpesiesCard extends StatelessWidget {
                   tag: 'spesies-${spesies.id}',
                   child: Container(
                     color: KoleksiColors.leafLight,
-                    child: spesies.gambar.startsWith('http')
+                    child: imageUrl.startsWith('http')
                         ? Image.network(
-                            spesies.gambar,
+                            imageUrl,
                             fit: BoxFit.cover,
                             errorBuilder: (_, _, _) =>
                                 const _SpeciesPlaceholder(),

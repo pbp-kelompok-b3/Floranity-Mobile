@@ -1,22 +1,63 @@
 import 'package:flutter/material.dart';
+import 'package:floranity_mobile/koleksi/config/koleksi_config.dart';
+import 'package:floranity_mobile/koleksi/models/katalog_response.dart';
 import 'package:floranity_mobile/koleksi/models/koleksi_preview_data.dart';
 import 'package:floranity_mobile/koleksi/theme/koleksi_theme.dart';
 import 'package:floranity_mobile/koleksi/widgets/care_fact_grid.dart';
 
 /// Halaman detail spesies dari Katalog Floranity.
-class KatalogDetailScreen extends StatelessWidget {
+class KatalogDetailScreen extends StatefulWidget {
   const KatalogDetailScreen({
     super.key,
     required this.spesies,
     this.detailTerkunci = false,
     this.onAddToCollection,
+    this.detailLoader,
+    this.onAddSpesies,
   });
 
   final SpesiesItem spesies;
   final bool detailTerkunci;
   final VoidCallback? onAddToCollection;
+  final Future<KatalogDetailResponse?> Function(int spesiesId)? detailLoader;
+  final ValueChanged<SpesiesItem>? onAddSpesies;
 
-  void _openImageZoom(BuildContext context) {
+  @override
+  State<KatalogDetailScreen> createState() => _KatalogDetailScreenState();
+}
+
+class _KatalogDetailScreenState extends State<KatalogDetailScreen> {
+  late SpesiesItem _spesies;
+  late bool _detailTerkunci;
+  bool _isLoadingDetail = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _spesies = widget.spesies;
+    _detailTerkunci = widget.detailTerkunci;
+    if (widget.detailLoader != null) {
+      _loadDetail();
+    }
+  }
+
+  Future<void> _loadDetail() async {
+    setState(() => _isLoadingDetail = true);
+    try {
+      final response = await widget.detailLoader!(_spesies.id);
+      if (!mounted || response == null) return;
+      setState(() {
+        _spesies = response.spesies.toPreviewItem();
+        _detailTerkunci = response.detailTerkunci;
+      });
+    } finally {
+      if (mounted) {
+        setState(() => _isLoadingDetail = false);
+      }
+    }
+  }
+
+  void _openImageZoom(BuildContext context, String imageUrl) {
     showDialog<void>(
       context: context,
       builder: (dialogContext) => Dialog(
@@ -29,9 +70,9 @@ class KatalogDetailScreen extends StatelessWidget {
               maxScale: 4,
               child: AspectRatio(
                 aspectRatio: 1,
-                child: spesies.gambar.startsWith('http')
+                child: imageUrl.startsWith('http')
                     ? Image.network(
-                        spesies.gambar,
+                        imageUrl,
                         fit: BoxFit.contain,
                         errorBuilder: (_, _, _) => const _LargeSpeciesIcon(),
                       )
@@ -55,43 +96,48 @@ class KatalogDetailScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final imageUrl = KoleksiConfig.resolveMediaUrl(_spesies.gambar);
+    final VoidCallback? addAction = widget.onAddSpesies != null
+        ? () => widget.onAddSpesies!(_spesies)
+        : widget.onAddToCollection;
+
     final facts = [
       CareFactItem(
         icon: Icons.wb_sunny_outlined,
         label: 'Kebutuhan cahaya',
-        value: spesies.cahaya,
+        value: _spesies.cahaya,
       ),
       CareFactItem(
         icon: Icons.water_drop_outlined,
         label: 'Kebutuhan air',
-        value: spesies.penyiraman,
+        value: _spesies.penyiraman,
       ),
       CareFactItem(
         icon: Icons.speed_outlined,
         label: 'Tingkat kesulitan',
-        value: spesies.tingkatKesulitan,
+        value: _spesies.tingkatKesulitan,
       ),
       CareFactItem(
         icon: Icons.autorenew,
         label: 'Siklus hidup',
-        value: spesies.siklus,
+        value: _spesies.siklus,
       ),
       CareFactItem(
         icon: Icons.account_tree_outlined,
         label: 'Famili',
-        value: spesies.famili,
+        value: _spesies.famili,
       ),
       CareFactItem(
         icon: Icons.home_outlined,
         label: 'Cocok dalam ruangan',
-        value: spesies.dalamRuangan,
+        value: _spesies.dalamRuangan,
       ),
     ];
 
     return Scaffold(
       backgroundColor: KoleksiColors.paper,
       appBar: AppBar(
-        title: Text(spesies.namaUmum),
+        title: Text(_spesies.namaUmum),
         backgroundColor: KoleksiColors.surface,
         foregroundColor: KoleksiColors.leaf,
         elevation: 0,
@@ -101,9 +147,9 @@ class KatalogDetailScreen extends StatelessWidget {
           final isWide = constraints.maxWidth >= 760;
 
           final photoCard = GestureDetector(
-            onTap: () => _openImageZoom(context),
+            onTap: () => _openImageZoom(context, imageUrl),
             child: Hero(
-              tag: 'spesies-${spesies.id}',
+              tag: 'spesies-${_spesies.id}',
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(20),
                 child: Container(
@@ -120,9 +166,9 @@ class KatalogDetailScreen extends StatelessWidget {
                   child: Stack(
                     fit: StackFit.expand,
                     children: [
-                      spesies.gambar.startsWith('http')
+                      imageUrl.startsWith('http')
                           ? Image.network(
-                              spesies.gambar,
+                              imageUrl,
                               fit: BoxFit.cover,
                               errorBuilder: (_, _, _) =>
                                   const _LargeSpeciesIcon(),
@@ -171,18 +217,29 @@ class KatalogDetailScreen extends StatelessWidget {
           final detailContent = Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              if (_isLoadingDetail) ...[
+                const ClipRRect(
+                  borderRadius: BorderRadius.all(Radius.circular(4)),
+                  child: LinearProgressIndicator(
+                    minHeight: 3,
+                    color: KoleksiColors.leaf,
+                    backgroundColor: KoleksiColors.leafLight,
+                  ),
+                ),
+                const SizedBox(height: 12),
+              ],
               Text(
-                spesies.namaUmum,
+                _spesies.namaUmum,
                 style: const TextStyle(
                   fontSize: 24,
                   fontWeight: FontWeight.w700,
                   color: KoleksiColors.leaf,
                 ),
               ),
-              if (spesies.namaIlmiah.isNotEmpty) ...[
+              if (_spesies.namaIlmiah.isNotEmpty) ...[
                 const SizedBox(height: 4),
                 Text(
-                  spesies.namaIlmiah,
+                  _spesies.namaIlmiah,
                   style: const TextStyle(
                     fontSize: 15.5,
                     fontStyle: FontStyle.italic,
@@ -190,7 +247,7 @@ class KatalogDetailScreen extends StatelessWidget {
                   ),
                 ),
               ],
-              if (detailTerkunci) ...[
+              if (_detailTerkunci) ...[
                 const SizedBox(height: 14),
                 Container(
                   padding: const EdgeInsets.all(12),
@@ -207,7 +264,7 @@ class KatalogDetailScreen extends StatelessWidget {
               ],
               const SizedBox(height: 16),
               CareFactGrid(facts: facts),
-              if (spesies.deskripsi.isNotEmpty) ...[
+              if (_spesies.deskripsi.isNotEmpty) ...[
                 const SizedBox(height: 20),
                 const Text(
                   'Deskripsi',
@@ -227,7 +284,7 @@ class KatalogDetailScreen extends StatelessWidget {
                     border: Border.all(color: KoleksiColors.border),
                   ),
                   child: Text(
-                    spesies.deskripsi,
+                    _spesies.deskripsi,
                     style: const TextStyle(
                       fontSize: 14,
                       height: 1.5,
@@ -242,7 +299,7 @@ class KatalogDetailScreen extends StatelessWidget {
                 runSpacing: 10,
                 children: [
                   FilledButton.icon(
-                    onPressed: onAddToCollection,
+                    onPressed: addAction,
                     style: FilledButton.styleFrom(
                       backgroundColor: KoleksiColors.leaf,
                       foregroundColor: Colors.white,
