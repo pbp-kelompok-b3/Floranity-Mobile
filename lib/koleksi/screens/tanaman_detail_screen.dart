@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:floranity_mobile/koleksi/config/koleksi_config.dart';
 import 'package:floranity_mobile/koleksi/models/koleksi_preview_data.dart';
 import 'package:floranity_mobile/koleksi/theme/koleksi_theme.dart';
 import 'package:floranity_mobile/koleksi/widgets/care_fact_grid.dart';
@@ -165,10 +166,11 @@ class _TanamanDetailScreenState extends State<TanamanDetailScreen> {
       ),
       body: LayoutBuilder(
         builder: (context, constraints) {
+          final imageUrl = KoleksiConfig.resolveMediaUrl(_tanaman.foto);
           final isWide = constraints.maxWidth >= 760;
 
           final photoCard = GestureDetector(
-            onTap: () => _openImageZoom(_tanaman.foto),
+            onTap: () => _openImageZoom(imageUrl),
             child: Hero(
               tag: 'tanaman-${_tanaman.id}',
               child: ClipRRect(
@@ -187,9 +189,9 @@ class _TanamanDetailScreenState extends State<TanamanDetailScreen> {
                   child: Stack(
                     fit: StackFit.expand,
                     children: [
-                      _tanaman.foto.startsWith('http')
+                      imageUrl.startsWith('http')
                           ? Image.network(
-                              _tanaman.foto,
+                              imageUrl,
                               fit: BoxFit.cover,
                               errorBuilder: (_, _, _) =>
                                   const _LargePlantIcon(),

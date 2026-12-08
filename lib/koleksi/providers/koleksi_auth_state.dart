@@ -56,6 +56,8 @@ class KoleksiAuthState extends ChangeNotifier {
       _username = savedToken.isEmpty || savedUsername.isEmpty
           ? null
           : savedUsername;
+    } catch (_) {
+      // Abaikan jika penyimpanan lokal belum tersedia (mis. saat widget test).
     } finally {
       _isInitialized = true;
       notifyListeners();
@@ -83,9 +85,13 @@ class KoleksiAuthState extends ChangeNotifier {
         username: cleanUsername,
         password: password,
       );
-      final prefs = await _preferencesProvider();
-      await prefs.setString(tokenStorageKey, newToken);
-      await prefs.setString(usernameStorageKey, cleanUsername);
+      try {
+        final prefs = await _preferencesProvider();
+        await prefs.setString(tokenStorageKey, newToken);
+        await prefs.setString(usernameStorageKey, cleanUsername);
+      } catch (_) {
+        // Tetap lanjutkan sesi di memori jika penyimpanan lokal tidak tersedia.
+      }
       _token = newToken;
       _username = cleanUsername;
       _isInitialized = true;
@@ -105,10 +111,14 @@ class KoleksiAuthState extends ChangeNotifier {
   Future<void> _clearLocalSession() async {
     _token = null;
     _username = null;
-    final prefs = await _preferencesProvider();
-    await prefs.remove(tokenStorageKey);
-    await prefs.remove(usernameStorageKey);
-    await cache?.clearKoleksi();
+    try {
+      final prefs = await _preferencesProvider();
+      await prefs.remove(tokenStorageKey);
+      await prefs.remove(usernameStorageKey);
+      await cache?.clearKoleksi();
+    } catch (_) {
+      // Abaikan error plugin penyimpanan saat membersihkan sesi.
+    }
   }
 
   /// Mencabut token di server (jika bisa dijangkau) dan membersihkan sesi lokal.
