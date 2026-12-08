@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:floranity_mobile/forum/widgets/forum_feed_tab.dart';
 
-import '../koleksi/theme/koleksi_theme.dart';
-import '../koleksi/widgets/koleksi_ui_helpers.dart';
+enum ForumFeedType { homePage, myPost, likedPost, bookmarkedPost }
 
 class ForumPage extends StatelessWidget {
   const ForumPage({super.key, this.onOpenCatalog});
@@ -10,24 +10,31 @@ class ForumPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ColoredBox(
-      color: KoleksiColors.paper,
-      child: ListView(
-        padding: const EdgeInsets.all(16),
+    return const DefaultTabController(
+      length: 4, 
+      child: Column(
         children: [
-          Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 460),
-              child: KoleksiStateCard(
-                icon: Icons.forum_outlined,
-                message: 'Diskusi dan observasi belum tersedia di aplikasi.',
-                actionLabel: 'Jelajahi katalog',
-                onAction: onOpenCatalog,
-              ),
-            ),
+          TabBar(
+            isScrollable: true,
+            tabAlignment: .start,
+            tabs: [
+              Tab(text: 'Beranda'),
+              Tab(text: 'Post Saya'),
+              Tab(text: 'Post Disukai'),
+              Tab(text: 'Post Tersimpan'),
+            ]
           ),
+          Expanded(child: TabBarView(
+            children: [
+              ForumFeedTab(type: ForumFeedType.homePage),
+              ForumFeedTab(type: ForumFeedType.myPost),
+              ForumFeedTab(type: ForumFeedType.likedPost),
+              ForumFeedTab(type: ForumFeedType.bookmarkedPost)
+            ]
+            )
+          )
         ],
-      ),
+      )
     );
   }
 }
