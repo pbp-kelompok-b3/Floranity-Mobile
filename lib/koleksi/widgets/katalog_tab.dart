@@ -6,6 +6,7 @@ import 'package:floranity_mobile/koleksi/config/koleksi_config.dart';
 import 'package:floranity_mobile/koleksi/models/koleksi_preview_data.dart';
 import 'package:floranity_mobile/koleksi/providers/koleksi_provider.dart';
 import 'package:floranity_mobile/koleksi/theme/koleksi_theme.dart';
+import 'package:floranity_mobile/koleksi/widgets/koleksi_ui_helpers.dart';
 import 'package:floranity_mobile/koleksi/widgets/spesies_card.dart';
 
 /// Tab "Katalog Spesies" dengan pencarian (debounce API), filter kebutuhan air
@@ -160,13 +161,6 @@ class _KatalogTabState extends State<KatalogTab> {
     provider?.loadKatalog(query: '', air: '', cahaya: '', page: 1);
   }
 
-  int _columnCountForWidth(double width) {
-    if (width < 360) return 1;
-    if (width < 640) return 2;
-    if (width < 980) return 3;
-    return 4;
-  }
-
   Widget _buildContent(BuildContext context, KoleksiProvider? provider) {
     final isApiMode = provider != null;
     final items = isApiMode
@@ -186,7 +180,7 @@ class _KatalogTabState extends State<KatalogTab> {
         final contentWidth = constraints.maxWidth > 1080
             ? 1080.0
             : constraints.maxWidth;
-        final columns = _columnCountForWidth(contentWidth - 32);
+        final columns = koleksiGridColumns(contentWidth - 32);
 
         final scrollView = CustomScrollView(
           physics: isApiMode ? const AlwaysScrollableScrollPhysics() : null,
@@ -291,14 +285,14 @@ class _KatalogTabState extends State<KatalogTab> {
                     ] else
                       const SizedBox(height: 8),
                     if (isApiMode && provider.katalogFromCache) ...[
-                      const _InfoBanner(
+                      const KoleksiInfoBanner(
                         icon: Icons.cloud_off_outlined,
                         text: 'Menampilkan data katalog tersimpan (offline).',
                       ),
                       const SizedBox(height: 8),
                     ],
                     if (isApiMode && provider.katalogApiError) ...[
-                      const _InfoBanner(
+                      const KoleksiInfoBanner(
                         icon: Icons.info_outline,
                         text: 'Layanan Perenual sedang terbatas, menampilkan data cadangan.',
                       ),
@@ -454,38 +448,6 @@ class _KatalogTabState extends State<KatalogTab> {
     }
     final provider = _resolveProvider(listen: true);
     return _buildContent(context, provider);
-  }
-}
-
-class _InfoBanner extends StatelessWidget {
-  const _InfoBanner({required this.icon, required this.text});
-
-  final IconData icon;
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      decoration: BoxDecoration(
-        color: KoleksiColors.leafLight,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: KoleksiColors.border),
-      ),
-      child: Row(
-        children: [
-          Icon(icon, size: 17, color: KoleksiColors.leaf),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              text,
-              style: const TextStyle(fontSize: 12.5, color: KoleksiColors.ink),
-            ),
-          ),
-        ],
-      ),
-    );
   }
 }
 

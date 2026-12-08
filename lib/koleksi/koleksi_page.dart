@@ -15,6 +15,7 @@ import 'package:floranity_mobile/koleksi/widgets/katalog_tab.dart';
 import 'package:floranity_mobile/koleksi/widgets/koleksi_auth_card.dart';
 import 'package:floranity_mobile/koleksi/widgets/koleksi_route.dart';
 import 'package:floranity_mobile/koleksi/widgets/koleksi_tab.dart';
+import 'package:floranity_mobile/koleksi/widgets/koleksi_ui_helpers.dart';
 
 /// Halaman utama modul Koleksi & Katalog dengan 2 tab: Koleksi Saya dan Katalog Spesies.
 class KoleksiPage extends StatefulWidget {
@@ -304,30 +305,11 @@ class _KoleksiPageState extends State<KoleksiPage>
   }
 
   Future<void> _confirmQuickDelete(TanamanItem tanaman) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Hapus tanaman'),
-        content: Text(
-          'Hapus ${tanaman.namaPanggilan}? Tindakan ini tidak bisa dibatalkan.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Batal'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            style: FilledButton.styleFrom(
-              backgroundColor: KoleksiColors.danger,
-              foregroundColor: Colors.white,
-            ),
-            child: const Text('Ya, hapus'),
-          ),
-        ],
-      ),
+    final confirmed = await showDeleteTanamanDialog(
+      context,
+      tanaman.namaPanggilan,
     );
-    if (confirmed == true && mounted) {
+    if (confirmed && mounted) {
       await _handleDeleteTanaman(tanaman);
     }
   }
@@ -558,7 +540,6 @@ class _KoleksiPageState extends State<KoleksiPage>
     }
 
     return KoleksiTab(
-      provider: _provider,
       headerBanner: _buildAccountBanner(),
       onSelectTanaman: _openTanamanDetail,
       onLongPressTanaman: _showQuickActions,
@@ -617,10 +598,7 @@ class _KoleksiPageState extends State<KoleksiPage>
               controller: _tabController,
               children: [
                 _buildKoleksiTab(),
-                KatalogTab(
-                  provider: widget.usePreviewData ? null : _provider,
-                  onSelectSpesies: _openKatalogDetail,
-                ),
+                KatalogTab(onSelectSpesies: _openKatalogDetail),
               ],
             ),
           ),

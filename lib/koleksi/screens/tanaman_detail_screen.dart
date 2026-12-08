@@ -3,6 +3,7 @@ import 'package:floranity_mobile/koleksi/config/koleksi_config.dart';
 import 'package:floranity_mobile/koleksi/models/koleksi_preview_data.dart';
 import 'package:floranity_mobile/koleksi/theme/koleksi_theme.dart';
 import 'package:floranity_mobile/koleksi/widgets/care_fact_grid.dart';
+import 'package:floranity_mobile/koleksi/widgets/koleksi_ui_helpers.dart';
 
 /// Halaman detail satu tanaman koleksi dengan tautan ringkas ke modul Jurnal.
 class TanamanDetailScreen extends StatefulWidget {
@@ -81,31 +82,12 @@ class _TanamanDetailScreenState extends State<TanamanDetailScreen> {
   }
 
   Future<void> _handleDelete() async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Hapus tanaman'),
-        content: Text(
-          'Hapus ${_tanaman.namaPanggilan}? Tindakan ini tidak bisa dibatalkan.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Batal'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            style: FilledButton.styleFrom(
-              backgroundColor: KoleksiColors.danger,
-              foregroundColor: Colors.white,
-            ),
-            child: const Text('Ya, hapus'),
-          ),
-        ],
-      ),
+    final confirmed = await showDeleteTanamanDialog(
+      context,
+      _tanaman.namaPanggilan,
     );
 
-    if (confirmed != true || !mounted) return;
+    if (!confirmed || !mounted) return;
 
     setState(() => _isDeleting = true);
     var deleted = true;
