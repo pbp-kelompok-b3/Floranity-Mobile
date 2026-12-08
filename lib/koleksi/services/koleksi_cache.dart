@@ -18,8 +18,17 @@ class KoleksiCache {
 
   final Future<SharedPreferences> Function() _preferencesProvider;
 
+  Future<SharedPreferences?> _safePrefs() async {
+    try {
+      return await _preferencesProvider();
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<void> saveKoleksi(List<Tanaman> items) async {
-    final prefs = await _preferencesProvider();
+    final prefs = await _safePrefs();
+    if (prefs == null) return;
     final encoded = jsonEncode(items.map((item) => item.toJson()).toList());
     await prefs.setString(_koleksiKey, encoded);
     await prefs.setString(
@@ -29,7 +38,8 @@ class KoleksiCache {
   }
 
   Future<List<Tanaman>> loadKoleksi() async {
-    final prefs = await _preferencesProvider();
+    final prefs = await _safePrefs();
+    if (prefs == null) return const <Tanaman>[];
     final raw = prefs.getString(_koleksiKey);
     if (raw == null || raw.isEmpty) {
       return const <Tanaman>[];
@@ -50,19 +60,22 @@ class KoleksiCache {
   }
 
   Future<DateTime?> loadKoleksiUpdatedAt() async {
-    final prefs = await _preferencesProvider();
+    final prefs = await _safePrefs();
+    if (prefs == null) return null;
     final raw = prefs.getString(_koleksiUpdatedAtKey);
     return raw == null ? null : DateTime.tryParse(raw);
   }
 
   Future<void> clearKoleksi() async {
-    final prefs = await _preferencesProvider();
+    final prefs = await _safePrefs();
+    if (prefs == null) return;
     await prefs.remove(_koleksiKey);
     await prefs.remove(_koleksiUpdatedAtKey);
   }
 
   Future<void> saveKatalog(KatalogListResponse response) async {
-    final prefs = await _preferencesProvider();
+    final prefs = await _safePrefs();
+    if (prefs == null) return;
     await prefs.setString(_katalogKey, jsonEncode(response.toJson()));
     await prefs.setString(
       _katalogUpdatedAtKey,
@@ -71,7 +84,8 @@ class KoleksiCache {
   }
 
   Future<KatalogListResponse?> loadKatalog() async {
-    final prefs = await _preferencesProvider();
+    final prefs = await _safePrefs();
+    if (prefs == null) return null;
     final raw = prefs.getString(_katalogKey);
     if (raw == null || raw.isEmpty) {
       return null;
@@ -88,13 +102,15 @@ class KoleksiCache {
   }
 
   Future<DateTime?> loadKatalogUpdatedAt() async {
-    final prefs = await _preferencesProvider();
+    final prefs = await _safePrefs();
+    if (prefs == null) return null;
     final raw = prefs.getString(_katalogUpdatedAtKey);
     return raw == null ? null : DateTime.tryParse(raw);
   }
 
   Future<void> clearAll() async {
-    final prefs = await _preferencesProvider();
+    final prefs = await _safePrefs();
+    if (prefs == null) return;
     await prefs.remove(_koleksiKey);
     await prefs.remove(_koleksiUpdatedAtKey);
     await prefs.remove(_katalogKey);

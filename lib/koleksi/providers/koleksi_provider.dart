@@ -229,7 +229,13 @@ class KoleksiProvider extends ChangeNotifier {
     final optimisticList = List<Tanaman>.from(_koleksi);
     final index = optimisticList.indexWhere((item) => item.id == id);
     if (index != -1) {
-      optimisticList[index] = draft.copyWith(id: id);
+      final existing = optimisticList[index];
+      optimisticList[index] = draft.copyWith(
+        id: id,
+        jumlahJurnal: draft.jumlahJurnal == 0
+            ? existing.jumlahJurnal
+            : draft.jumlahJurnal,
+      );
     }
 
     _koleksi = optimisticList;
@@ -304,12 +310,14 @@ class KoleksiProvider extends ChangeNotifier {
     }
   }
 
-  /// Mengosongkan state koleksi (misal saat pengguna keluar).
+  /// Mengosongkan state koleksi serta filter aktif (misal saat pengguna keluar).
   void clearKoleksiState() {
     _koleksi = const <Tanaman>[];
     _koleksiStatus = KoleksiLoadStatus.idle;
     _koleksiError = null;
     _koleksiFromCache = false;
+    _koleksiQuery = '';
+    _koleksiSort = 'terbaru';
     notifyListeners();
   }
 
