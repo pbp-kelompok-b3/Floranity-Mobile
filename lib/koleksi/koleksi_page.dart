@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:floranity_mobile/journal/widgets/journal_page.dart';
-import 'package:floranity_mobile/koleksi/models/koleksi_preview_data.dart';
+import 'package:floranity_mobile/koleksi/models/spesies.dart';
 import 'package:floranity_mobile/koleksi/models/tanaman.dart';
 import 'package:floranity_mobile/koleksi/providers/koleksi_auth_state.dart';
 import 'package:floranity_mobile/koleksi/providers/koleksi_provider.dart';
@@ -25,14 +25,12 @@ class KoleksiPage extends StatefulWidget {
     this.cache,
     this.authState,
     this.provider,
-    this.usePreviewData = false,
   });
 
   final KoleksiApiClient? apiClient;
   final KoleksiCache? cache;
   final KoleksiAuthState? authState;
   final KoleksiProvider? provider;
-  final bool usePreviewData;
 
   @override
   State<KoleksiPage> createState() => _KoleksiPageState();
@@ -41,13 +39,10 @@ class KoleksiPage extends StatefulWidget {
 class _KoleksiPageState extends State<KoleksiPage>
     with SingleTickerProviderStateMixin {
   late final TabController _tabController;
-  late List<TanamanItem> _previewTanamanList;
-  int _nextPreviewId = 100;
-
-  KoleksiCache? _cache;
-  KoleksiApiClient? _apiClient;
-  KoleksiAuthState? _authState;
-  KoleksiProvider? _provider;
+  late final KoleksiCache _cache;
+  late final KoleksiApiClient _apiClient;
+  late final KoleksiAuthState _authState;
+  late final KoleksiProvider _provider;
 
   bool _ownsClient = false;
   bool _ownsAuthState = false;
@@ -58,46 +53,43 @@ class _KoleksiPageState extends State<KoleksiPage>
     super.initState();
     _tabController = TabController(length: 2, vsync: this);
     _tabController.addListener(_handleStateChange);
-    _previewTanamanList = List<TanamanItem>.from(sampleTanamanList);
 
-    if (!widget.usePreviewData) {
-      _cache = widget.cache ?? widget.provider?.cache ?? KoleksiCache();
-      if (widget.apiClient != null) {
-        _apiClient = widget.apiClient;
-      } else if (widget.provider != null) {
-        _apiClient = widget.provider!.apiClient;
-      } else {
-        _apiClient = KoleksiApiClient(tokenProvider: () => _authState?.token);
-        _ownsClient = true;
-      }
-
-      if (widget.authState != null) {
-        _authState = widget.authState;
-      } else if (widget.provider?.authState != null) {
-        _authState = widget.provider!.authState;
-      } else {
-        _authState = KoleksiAuthState(apiClient: _apiClient, cache: _cache);
-        _ownsAuthState = true;
-      }
-
-      if (widget.provider != null) {
-        _provider = widget.provider;
-      } else {
-        _provider = KoleksiProvider(
-          apiClient: _apiClient!,
-          cache: _cache,
-          authState: _authState,
-        );
-        _ownsProvider = true;
-      }
-
-      _authState!.addListener(_handleStateChange);
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) {
-          _initSession();
-        }
-      });
+    _cache = widget.cache ?? widget.provider?.cache ?? KoleksiCache();
+    if (widget.apiClient != null) {
+      _apiClient = widget.apiClient!;
+    } else if (widget.provider != null) {
+      _apiClient = widget.provider!.apiClient;
+    } else {
+      _apiClient = KoleksiApiClient(tokenProvider: () => _authState.token);
+      _ownsClient = true;
     }
+
+    if (widget.authState != null) {
+      _authState = widget.authState!;
+    } else if (widget.provider?.authState != null) {
+      _authState = widget.provider!.authState!;
+    } else {
+      _authState = KoleksiAuthState(apiClient: _apiClient, cache: _cache);
+      _ownsAuthState = true;
+    }
+
+    if (widget.provider != null) {
+      _provider = widget.provider!;
+    } else {
+      _provider = KoleksiProvider(
+        apiClient: _apiClient,
+        cache: _cache,
+        authState: _authState,
+      );
+      _ownsProvider = true;
+    }
+
+    _authState.addListener(_handleStateChange);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        _initSession();
+      }
+    });
   }
 
   void _handleStateChange() {
@@ -107,17 +99,13 @@ class _KoleksiPageState extends State<KoleksiPage>
   }
 
   Future<void> _initSession() async {
-    final auth = _authState;
-    final provider = _provider;
-    if (auth == null || provider == null) return;
-
-    if (!auth.isInitialized) {
-      await auth.restoreSession();
+    if (!_authState.isInitialized) {
+      await _authState.restoreSession();
     }
     if (!mounted) return;
-    if (auth.isAuthenticated &&
-        provider.koleksiStatus == KoleksiLoadStatus.idle) {
-      await provider.loadKoleksi();
+    if (_authState.isAuthenticated &&
+        _provider.koleksiStatus == KoleksiLoadStatus.idle) {
+      await _provider.loadKoleksi();
     }
   }
 
@@ -125,10 +113,10 @@ class _KoleksiPageState extends State<KoleksiPage>
   void dispose() {
     _tabController.removeListener(_handleStateChange);
     _tabController.dispose();
-    _authState?.removeListener(_handleStateChange);
-    if (_ownsProvider) _provider?.dispose();
-    if (_ownsAuthState) _authState?.dispose();
-    if (_ownsClient) _apiClient?.close();
+    _authState.removeListener(_handleStateChange);
+    if (_ownsProvider) _provider.dispose();
+    if (_ownsAuthState) _authState.dispose();
+    if (_ownsClient) _apiClient.close();
     super.dispose();
   }
 
@@ -138,30 +126,8 @@ class _KoleksiPageState extends State<KoleksiPage>
       ..showSnackBar(SnackBar(content: Text(message)));
   }
 
-  TanamanItem _copyPreviewWithId(
-    TanamanItem source, {
-    required int id,
-    int? jumlahJurnal,
-  }) {
-    return TanamanItem(
-      id: id,
-      spesiesId: source.spesiesId,
-      namaPanggilan: source.namaPanggilan,
-      namaIlmiah: source.namaIlmiah,
-      lokasi: source.lokasi,
-      tanggalMulai: source.tanggalMulai,
-      cahaya: source.cahaya,
-      penyiraman: source.penyiraman,
-      tingkatKesulitan: source.tingkatKesulitan,
-      foto: source.foto,
-      catatan: source.catatan,
-      jumlahJurnal: jumlahJurnal ?? source.jumlahJurnal,
-    );
-  }
-
   Future<bool> _ensureAuthenticatedDialog() async {
-    final auth = _authState;
-    if (auth == null || auth.isAuthenticated) {
+    if (_authState.isAuthenticated) {
       return true;
     }
 
@@ -177,7 +143,7 @@ class _KoleksiPageState extends State<KoleksiPage>
               mainAxisSize: MainAxisSize.min,
               children: [
                 KoleksiAuthCard(
-                  authState: auth,
+                  authState: _authState,
                   isDialog: true,
                   onLoginSuccess: () async {
                     if (dialogContext.mounted) {
@@ -199,46 +165,26 @@ class _KoleksiPageState extends State<KoleksiPage>
     );
 
     if (loggedIn == true && mounted) {
-      await _provider?.loadKoleksi();
+      await _provider.loadKoleksi();
       return true;
     }
     return false;
   }
 
-  Future<void> _openCreateTanaman({SpesiesItem? fromSpesies}) async {
-    if (!widget.usePreviewData) {
-      final ready = await _ensureAuthenticatedDialog();
-      if (!ready || !mounted) return;
-    }
+  Future<void> _openCreateTanaman({Spesies? fromSpesies}) async {
+    final ready = await _ensureAuthenticatedDialog();
+    if (!ready || !mounted) return;
 
-    final created = await Navigator.of(context).push<TanamanItem>(
+    final created = await Navigator.of(context).push<Tanaman>(
       buildKoleksiRoute(TanamanFormScreen(initialSpesies: fromSpesies)),
     );
     if (created == null || !mounted) return;
 
-    if (widget.usePreviewData) {
-      final newItem = _copyPreviewWithId(
-        created,
-        id: _nextPreviewId++,
-        jumlahJurnal: 0,
-      );
-      setState(() {
-        _previewTanamanList.insert(0, newItem);
-      });
-      if (fromSpesies != null) {
-        _tabController.animateTo(0);
-      }
-      _showSnackBar('${newItem.namaPanggilan} ditambahkan ke koleksi.');
-      return;
-    }
-
-    final saved = await _provider!.createTanaman(
-      Tanaman.fromPreviewItem(created),
-    );
+    final saved = await _provider.createTanaman(created);
     if (!mounted) return;
     if (saved == null) {
       _showSnackBar(
-        _provider!.koleksiError ?? 'Gagal menambahkan tanaman ke koleksi.',
+        _provider.koleksiError ?? 'Gagal menambahkan tanaman ke koleksi.',
       );
       return;
     }
@@ -248,63 +194,36 @@ class _KoleksiPageState extends State<KoleksiPage>
     _showSnackBar('${saved.namaPanggilan} ditambahkan ke koleksi.');
   }
 
-  Future<TanamanItem?> _openEditTanaman(TanamanItem current) async {
-    final updated = await Navigator.of(context).push<TanamanItem>(
+  Future<Tanaman?> _openEditTanaman(Tanaman current) async {
+    final updated = await Navigator.of(context).push<Tanaman>(
       buildKoleksiRoute(TanamanFormScreen(existingTanaman: current)),
     );
     if (updated == null || !mounted) return null;
 
-    if (widget.usePreviewData) {
-      final saved = _copyPreviewWithId(
-        updated,
-        id: current.id,
-        jumlahJurnal: current.jumlahJurnal,
-      );
-      setState(() {
-        final index = _previewTanamanList.indexWhere((t) => t.id == current.id);
-        if (index != -1) {
-          _previewTanamanList[index] = saved;
-        }
-      });
-      _showSnackBar('Info ${saved.namaPanggilan} berhasil diperbarui.');
-      return saved;
-    }
-
-    final saved = await _provider!.updateTanaman(
-      current.id,
-      Tanaman.fromPreviewItem(updated),
-    );
+    final saved = await _provider.updateTanaman(current.id, updated);
     if (!mounted) return null;
     if (saved == null) {
       _showSnackBar(
-        _provider!.koleksiError ?? 'Gagal memperbarui info tanaman.',
+        _provider.koleksiError ?? 'Gagal memperbarui info tanaman.',
       );
       return null;
     }
     _showSnackBar('Info ${saved.namaPanggilan} berhasil diperbarui.');
-    return saved.toPreviewItem();
+    return saved;
   }
 
-  Future<bool> _handleDeleteTanaman(TanamanItem target) async {
-    if (widget.usePreviewData) {
-      setState(() {
-        _previewTanamanList.removeWhere((t) => t.id == target.id);
-      });
-      _showSnackBar('${target.namaPanggilan} dihapus dari koleksi.');
-      return true;
-    }
-
-    final ok = await _provider!.deleteTanaman(target.id);
+  Future<bool> _handleDeleteTanaman(Tanaman target) async {
+    final ok = await _provider.deleteTanaman(target.id);
     if (!mounted) return ok;
     if (ok) {
       _showSnackBar('${target.namaPanggilan} dihapus dari koleksi.');
     } else {
-      _showSnackBar(_provider!.koleksiError ?? 'Gagal menghapus tanaman.');
+      _showSnackBar(_provider.koleksiError ?? 'Gagal menghapus tanaman.');
     }
     return ok;
   }
 
-  Future<void> _confirmQuickDelete(TanamanItem tanaman) async {
+  Future<void> _confirmQuickDelete(Tanaman tanaman) async {
     final confirmed = await showDeleteTanamanDialog(
       context,
       tanaman.namaPanggilan,
@@ -314,14 +233,7 @@ class _KoleksiPageState extends State<KoleksiPage>
     }
   }
 
-  void _openJournalModule(TanamanItem tanaman) {
-    if (widget.usePreviewData) {
-      _showSnackBar(
-        'Akan terhubung ke modul Jurnal untuk ${tanaman.namaPanggilan}.',
-      );
-      return;
-    }
-
+  void _openJournalModule() {
     Navigator.of(context).push<void>(
       buildKoleksiRoute(
         Scaffold(
@@ -337,26 +249,13 @@ class _KoleksiPageState extends State<KoleksiPage>
     );
   }
 
-  void _openCatalogFromTanaman(TanamanItem tanaman) {
+  void _openCatalogFromTanaman(Tanaman tanaman) {
     final spesiesId = tanaman.spesiesId;
     if (spesiesId == null) return;
 
-    if (widget.usePreviewData) {
-      final match = sampleSpesiesList
-          .where((s) => s.id == spesiesId)
-          .firstOrNull;
-      if (match != null) {
-        _openKatalogDetail(match);
-      }
-      return;
-    }
-
     final initialMatch =
-        _provider!.katalog
-            .where((s) => s.id == spesiesId)
-            .firstOrNull
-            ?.toPreviewItem() ??
-        SpesiesItem(
+        _provider.katalog.where((s) => s.id == spesiesId).firstOrNull ??
+        Spesies(
           id: spesiesId,
           namaUmum: tanaman.namaIlmiah.isNotEmpty
               ? tanaman.namaIlmiah
@@ -370,7 +269,7 @@ class _KoleksiPageState extends State<KoleksiPage>
     _openKatalogDetail(initialMatch);
   }
 
-  Future<void> _openTanamanDetail(TanamanItem tanaman) async {
+  Future<void> _openTanamanDetail(Tanaman tanaman) async {
     await Navigator.of(context).push<bool>(
       buildKoleksiRoute(
         TanamanDetailScreen(
@@ -380,20 +279,18 @@ class _KoleksiPageState extends State<KoleksiPage>
           onOpenCatalog: tanaman.spesiesId == null
               ? null
               : () => _openCatalogFromTanaman(tanaman),
-          onOpenJournal: () => _openJournalModule(tanaman),
+          onOpenJournal: _openJournalModule,
         ),
       ),
     );
   }
 
-  void _openKatalogDetail(SpesiesItem spesies) {
+  void _openKatalogDetail(Spesies spesies) {
     Navigator.of(context).push<void>(
       buildKoleksiRoute(
         KatalogDetailScreen(
           spesies: spesies,
-          detailLoader: widget.usePreviewData
-              ? null
-              : _provider!.fetchKatalogDetail,
+          detailLoader: _provider.fetchKatalogDetail,
           onAddSpesies: (selected) {
             Navigator.of(context).pop();
             _openCreateTanaman(fromSpesies: selected);
@@ -403,7 +300,7 @@ class _KoleksiPageState extends State<KoleksiPage>
     );
   }
 
-  void _showQuickActions(TanamanItem tanaman) {
+  void _showQuickActions(Tanaman tanaman) {
     showModalBottomSheet<void>(
       context: context,
       builder: (sheetContext) => SafeArea(
@@ -453,17 +350,15 @@ class _KoleksiPageState extends State<KoleksiPage>
   }
 
   Future<void> _handleLogout() async {
-    final auth = _authState;
-    if (auth == null) return;
-    await auth.logout();
-    _provider?.clearKoleksiState();
+    await _authState.logout();
+    _provider.clearKoleksiState();
     if (mounted) {
       _showSnackBar('Berhasil keluar dari akun koleksi.');
     }
   }
 
   Widget _buildAccountBanner() {
-    final username = _authState?.username;
+    final username = _authState.username;
     final displayName = (username != null && username.isNotEmpty)
         ? '@$username'
         : 'Akun Floranity';
@@ -496,7 +391,7 @@ class _KoleksiPageState extends State<KoleksiPage>
             ),
           ),
           TextButton.icon(
-            onPressed: _authState?.isBusy == true ? null : _handleLogout,
+            onPressed: _authState.isBusy ? null : _handleLogout,
             icon: const Icon(Icons.logout, size: 16),
             label: const Text('Keluar'),
             style: TextButton.styleFrom(
@@ -510,27 +405,17 @@ class _KoleksiPageState extends State<KoleksiPage>
   }
 
   Widget _buildKoleksiTab() {
-    if (widget.usePreviewData) {
-      return KoleksiTab(
-        items: _previewTanamanList,
-        onSelectTanaman: _openTanamanDetail,
-        onLongPressTanaman: _showQuickActions,
-        onExploreCatalog: () => _tabController.animateTo(1),
-      );
-    }
-
-    final auth = _authState!;
-    if (!auth.isInitialized) {
+    if (!_authState.isInitialized) {
       return const Center(
         child: CircularProgressIndicator(color: KoleksiColors.leaf),
       );
     }
 
-    if (!auth.isAuthenticated) {
+    if (!_authState.isAuthenticated) {
       return KoleksiAuthCard(
-        authState: auth,
+        authState: _authState,
         onLoginSuccess: () async {
-          await _provider!.loadKoleksi();
+          await _provider.loadKoleksi();
           if (mounted) {
             _showSnackBar('Berhasil masuk. Koleksi dimuat.');
           }
@@ -549,82 +434,74 @@ class _KoleksiPageState extends State<KoleksiPage>
 
   @override
   Widget build(BuildContext context) {
-    final canCreate =
-        _tabController.index == 0 &&
-        (widget.usePreviewData || (_authState?.isAuthenticated ?? false));
+    final canCreate = _tabController.index == 0 && _authState.isAuthenticated;
 
-    final scaffold = Scaffold(
-      backgroundColor: KoleksiColors.paper,
-      body: Column(
-        children: [
-          Container(
-            color: KoleksiColors.surface,
-            padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 1048),
-                child: Container(
-                  padding: const EdgeInsets.all(4),
-                  decoration: BoxDecoration(
-                    color: KoleksiColors.paper,
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: KoleksiColors.border),
-                  ),
-                  child: TabBar(
-                    controller: _tabController,
-                    indicator: BoxDecoration(
-                      color: KoleksiColors.leaf,
-                      borderRadius: BorderRadius.circular(10),
+    return MultiProvider(
+      providers: [
+        ChangeNotifierProvider<KoleksiAuthState>.value(value: _authState),
+        ChangeNotifierProvider<KoleksiProvider>.value(value: _provider),
+      ],
+      child: Scaffold(
+        backgroundColor: KoleksiColors.paper,
+        body: Column(
+          children: [
+            Container(
+              color: KoleksiColors.surface,
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 1048),
+                  child: Container(
+                    padding: const EdgeInsets.all(4),
+                    decoration: BoxDecoration(
+                      color: KoleksiColors.paper,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: KoleksiColors.border),
                     ),
-                    indicatorSize: TabBarIndicatorSize.tab,
-                    dividerColor: Colors.transparent,
-                    labelColor: Colors.white,
-                    unselectedLabelColor: KoleksiColors.leaf,
-                    labelStyle: const TextStyle(
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w600,
+                    child: TabBar(
+                      controller: _tabController,
+                      indicator: BoxDecoration(
+                        color: KoleksiColors.leaf,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      indicatorSize: TabBarIndicatorSize.tab,
+                      dividerColor: Colors.transparent,
+                      labelColor: Colors.white,
+                      unselectedLabelColor: KoleksiColors.leaf,
+                      labelStyle: const TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w600,
+                      ),
+                      tabs: const [
+                        Tab(text: 'Koleksi Saya'),
+                        Tab(text: 'Katalog Spesies'),
+                      ],
                     ),
-                    tabs: const [
-                      Tab(text: 'Koleksi Saya'),
-                      Tab(text: 'Katalog Spesies'),
-                    ],
                   ),
                 ),
               ),
             ),
-          ),
-          Expanded(
-            child: TabBarView(
-              controller: _tabController,
-              children: [
-                _buildKoleksiTab(),
-                KatalogTab(onSelectSpesies: _openKatalogDetail),
-              ],
+            Expanded(
+              child: TabBarView(
+                controller: _tabController,
+                children: [
+                  _buildKoleksiTab(),
+                  KatalogTab(onSelectSpesies: _openKatalogDetail),
+                ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
+        floatingActionButton: canCreate
+            ? FloatingActionButton.extended(
+                onPressed: () => _openCreateTanaman(),
+                backgroundColor: KoleksiColors.leaf,
+                foregroundColor: Colors.white,
+                icon: const Icon(Icons.add),
+                label: const Text('Tambah tanaman'),
+              )
+            : null,
       ),
-      floatingActionButton: canCreate
-          ? FloatingActionButton.extended(
-              onPressed: () => _openCreateTanaman(),
-              backgroundColor: KoleksiColors.leaf,
-              foregroundColor: Colors.white,
-              icon: const Icon(Icons.add),
-              label: const Text('Tambah tanaman'),
-            )
-          : null,
-    );
-
-    if (widget.usePreviewData) {
-      return scaffold;
-    }
-
-    return MultiProvider(
-      providers: [
-        ChangeNotifierProvider<KoleksiAuthState>.value(value: _authState!),
-        ChangeNotifierProvider<KoleksiProvider>.value(value: _provider!),
-      ],
-      child: scaffold,
     );
   }
 }

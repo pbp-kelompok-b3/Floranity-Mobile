@@ -1,63 +1,7 @@
-/// Model sementara untuk tahap UI awal modul Koleksi & Katalog (sebelum
-/// integrasi REST API dengan `json_serializable` di tahap berikutnya).
-class TanamanItem {
-  const TanamanItem({
-    required this.id,
-    this.spesiesId,
-    required this.namaPanggilan,
-    this.namaIlmiah = '',
-    this.lokasi = '',
-    this.tanggalMulai,
-    this.cahaya = '',
-    this.penyiraman = '',
-    this.tingkatKesulitan = '',
-    this.foto = '',
-    this.catatan = '',
-    this.jumlahJurnal = 0,
-  });
+import 'package:floranity_mobile/koleksi/models/spesies.dart';
+import 'package:floranity_mobile/koleksi/models/tanaman.dart';
 
-  final int id;
-  final int? spesiesId;
-  final String namaPanggilan;
-  final String namaIlmiah;
-  final String lokasi;
-  final String? tanggalMulai;
-  final String cahaya;
-  final String penyiraman;
-  final String tingkatKesulitan;
-  final String foto;
-  final String catatan;
-  final int jumlahJurnal;
-}
-
-class SpesiesItem {
-  const SpesiesItem({
-    required this.id,
-    required this.namaUmum,
-    this.namaIlmiah = '',
-    this.famili = '',
-    this.cahaya = '',
-    this.penyiraman = '',
-    this.tingkatKesulitan = '',
-    this.siklus = '',
-    this.dalamRuangan = '',
-    this.deskripsi = '',
-    this.gambar = '',
-  });
-
-  final int id;
-  final String namaUmum;
-  final String namaIlmiah;
-  final String famili;
-  final String cahaya;
-  final String penyiraman;
-  final String tingkatKesulitan;
-  final String siklus;
-  final String dalamRuangan;
-  final String deskripsi;
-  final String gambar;
-}
-
+/// Opsi filter dropdown untuk kebutuhan air dan cahaya di Katalog Spesies.
 class FilterOption {
   const FilterOption({required this.code, required this.label});
 
@@ -79,8 +23,9 @@ const List<FilterOption> pilihanCahaya = [
   FilterOption(code: 'full_shade', label: 'Teduh Penuh'),
 ];
 
-const List<TanamanItem> sampleTanamanList = [
-  TanamanItem(
+/// Data sampel tanaman untuk pengujian widget lokal.
+const List<Tanaman> sampleTanamanList = [
+  Tanaman(
     id: 1,
     spesiesId: 1,
     namaPanggilan: 'Monstera meja belajar',
@@ -93,7 +38,7 @@ const List<TanamanItem> sampleTanamanList = [
     catatan: 'Disiram saat dua inci atas media kering. Lap daun dari debu setiap dua minggu.',
     jumlahJurnal: 3,
   ),
-  TanamanItem(
+  Tanaman(
     id: 2,
     spesiesId: 4,
     namaPanggilan: 'Basil dapur',
@@ -106,7 +51,7 @@ const List<TanamanItem> sampleTanamanList = [
     catatan: 'Ditanam dari biji.',
     jumlahJurnal: 1,
   ),
-  TanamanItem(
+  Tanaman(
     id: 3,
     spesiesId: 2,
     namaPanggilan: 'Lidah mertua ruang tamu',
@@ -121,8 +66,9 @@ const List<TanamanItem> sampleTanamanList = [
   ),
 ];
 
-const List<SpesiesItem> sampleSpesiesList = [
-  SpesiesItem(
+/// Data sampel spesies untuk filter fallback lokal dan pengujian widget.
+const List<Spesies> sampleSpesiesList = [
+  Spesies(
     id: 1,
     namaUmum: 'Monstera',
     namaIlmiah: 'Monstera deliciosa',
@@ -134,7 +80,7 @@ const List<SpesiesItem> sampleSpesiesList = [
     dalamRuangan: 'Ya',
     deskripsi: 'Tanaman hias berdaun lebar dengan lubang khas. Tumbuh baik di ruangan terang tanpa sinar matahari langsung dan menyukai media yang porous.',
   ),
-  SpesiesItem(
+  Spesies(
     id: 2,
     namaUmum: 'Lidah Mertua',
     namaIlmiah: 'Sansevieria trifasciata',
@@ -146,7 +92,7 @@ const List<SpesiesItem> sampleSpesiesList = [
     dalamRuangan: 'Ya',
     deskripsi: 'Tahan kekeringan dan cocok untuk pemula. Siram setelah media benar-benar kering.',
   ),
-  SpesiesItem(
+  Spesies(
     id: 3,
     namaUmum: 'Tomat',
     namaIlmiah: 'Solanum lycopersicum',
@@ -158,7 +104,7 @@ const List<SpesiesItem> sampleSpesiesList = [
     dalamRuangan: 'Tidak',
     deskripsi: 'Butuh sinar matahari penuh minimal enam jam sehari dan penyiraman teratur.',
   ),
-  SpesiesItem(
+  Spesies(
     id: 4,
     namaUmum: 'Basil',
     namaIlmiah: 'Ocimum basilicum',
@@ -170,7 +116,7 @@ const List<SpesiesItem> sampleSpesiesList = [
     dalamRuangan: 'Ya',
     deskripsi: 'Herba dapur yang cepat tumbuh. Pangkas pucuk agar tidak cepat berbunga.',
   ),
-  SpesiesItem(
+  Spesies(
     id: 5,
     namaUmum: 'Peace Lily',
     namaIlmiah: 'Spathiphyllum wallisii',
@@ -182,7 +128,7 @@ const List<SpesiesItem> sampleSpesiesList = [
     dalamRuangan: 'Ya',
     deskripsi: 'Memberi tanda saat kurang air dengan daun yang layu, lalu pulih setelah disiram.',
   ),
-  SpesiesItem(
+  Spesies(
     id: 6,
     namaUmum: 'Kaktus Centong',
     namaIlmiah: 'Opuntia ficus-indica',

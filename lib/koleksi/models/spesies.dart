@@ -1,5 +1,4 @@
 import 'package:json_annotation/json_annotation.dart';
-import 'package:floranity_mobile/koleksi/models/koleksi_preview_data.dart';
 
 part 'spesies.g.dart';
 
@@ -22,23 +21,6 @@ class Spesies {
 
   factory Spesies.fromJson(Map<String, dynamic> json) =>
       _$SpesiesFromJson(json);
-
-  /// Membuat instance [Spesies] dari model preview tahap UI.
-  factory Spesies.fromPreviewItem(SpesiesItem item) {
-    return Spesies(
-      id: item.id,
-      namaUmum: item.namaUmum,
-      namaIlmiah: item.namaIlmiah,
-      famili: item.famili,
-      cahaya: item.cahaya,
-      penyiraman: item.penyiraman,
-      tingkatKesulitan: item.tingkatKesulitan,
-      siklus: item.siklus,
-      dalamRuangan: item.dalamRuangan,
-      deskripsi: item.deskripsi,
-      gambar: item.gambar,
-    );
-  }
 
   @JsonKey(defaultValue: 0)
   final int id;
@@ -74,21 +56,4 @@ class Spesies {
   final String gambar;
 
   Map<String, dynamic> toJson() => _$SpesiesToJson(this);
-
-  /// Mengonversi ke [SpesiesItem] agar tetap kompatibel dengan widget UI.
-  SpesiesItem toPreviewItem() {
-    return SpesiesItem(
-      id: id,
-      namaUmum: namaUmum,
-      namaIlmiah: namaIlmiah,
-      famili: famili,
-      cahaya: cahaya,
-      penyiraman: penyiraman,
-      tingkatKesulitan: tingkatKesulitan,
-      siklus: siklus,
-      dalamRuangan: dalamRuangan,
-      deskripsi: deskripsi,
-      gambar: gambar,
-    );
-  }
 }

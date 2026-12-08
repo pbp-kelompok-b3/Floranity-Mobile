@@ -2,7 +2,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:floranity_mobile/koleksi/config/koleksi_config.dart';
 import 'package:floranity_mobile/koleksi/models/katalog_response.dart';
-import 'package:floranity_mobile/koleksi/models/koleksi_preview_data.dart';
 import 'package:floranity_mobile/koleksi/models/spesies.dart';
 import 'package:floranity_mobile/koleksi/models/tanaman.dart';
 
@@ -130,13 +129,6 @@ void main() {
         expect(updated.namaPanggilan, 'Monstera sudut');
         expect(updated.tanggalMulai, isNull);
         expect(updated.lokasi, 'Ruang kerja');
-
-        final preview = updated.toPreviewItem();
-        expect(preview, isA<TanamanItem>());
-        expect(
-          Tanaman.fromPreviewItem(preview).namaPanggilan,
-          'Monstera sudut',
-        );
       },
     );
 
@@ -159,7 +151,7 @@ void main() {
   });
 
   group('Spesies & Katalog responses', () {
-    test('Spesies serialization and preview conversion work round-trip', () {
+    test('Spesies serialization handles full fields and empty defaults', () {
       final spesies = Spesies.fromJson(const <String, dynamic>{
         'id': 3,
         'nama_umum': 'Tomat',
@@ -176,11 +168,8 @@ void main() {
 
       expect(spesies.id, 3);
       expect(spesies.namaUmum, 'Tomat');
+      expect(spesies.famili, 'Solanaceae');
       expect(spesies.toJson()['nama_ilmiah'], 'Solanum lycopersicum');
-
-      final item = spesies.toPreviewItem();
-      expect(item, isA<SpesiesItem>());
-      expect(Spesies.fromPreviewItem(item).famili, 'Solanaceae');
 
       final emptyDefaults = Spesies.fromJson(const <String, dynamic>{});
       expect(emptyDefaults.id, 0);

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:floranity_mobile/koleksi/config/koleksi_config.dart';
 import 'package:floranity_mobile/koleksi/models/koleksi_preview_data.dart';
+import 'package:floranity_mobile/koleksi/models/spesies.dart';
 import 'package:floranity_mobile/koleksi/providers/koleksi_provider.dart';
 import 'package:floranity_mobile/koleksi/theme/koleksi_theme.dart';
 import 'package:floranity_mobile/koleksi/widgets/koleksi_ui_helpers.dart';
@@ -14,7 +15,7 @@ import 'package:floranity_mobile/koleksi/widgets/spesies_card.dart';
 class KatalogTab extends StatefulWidget {
   const KatalogTab({super.key, required this.onSelectSpesies, this.provider});
 
-  final ValueChanged<SpesiesItem> onSelectSpesies;
+  final ValueChanged<Spesies> onSelectSpesies;
   final KoleksiProvider? provider;
 
   @override
@@ -79,7 +80,7 @@ class _KatalogTabState extends State<KatalogTab> {
     'full_shade': {'teduh penuh', 'cahaya rendah'},
   };
 
-  List<SpesiesItem> get _filteredLocalSpesies {
+  List<Spesies> get _filteredLocalSpesies {
     final q = _query.trim().toLowerCase();
     return sampleSpesiesList.where((spesies) {
       if (q.isNotEmpty) {
@@ -163,9 +164,7 @@ class _KatalogTabState extends State<KatalogTab> {
 
   Widget _buildContent(BuildContext context, KoleksiProvider? provider) {
     final isApiMode = provider != null;
-    final items = isApiMode
-        ? provider.katalog.map((s) => s.toPreviewItem()).toList()
-        : _filteredLocalSpesies;
+    final items = isApiMode ? provider.katalog : _filteredLocalSpesies;
     final isLoading =
         isApiMode && provider.katalogStatus == KoleksiLoadStatus.loading;
     final isError =

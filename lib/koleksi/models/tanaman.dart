@@ -1,5 +1,4 @@
 import 'package:json_annotation/json_annotation.dart';
-import 'package:floranity_mobile/koleksi/models/koleksi_preview_data.dart';
 
 part 'tanaman.g.dart';
 
@@ -27,24 +26,6 @@ class Tanaman {
 
   factory Tanaman.fromJson(Map<String, dynamic> json) =>
       _$TanamanFromJson(json);
-
-  /// Membuat instance [Tanaman] dari model preview tahap UI.
-  factory Tanaman.fromPreviewItem(TanamanItem item) {
-    return Tanaman(
-      id: item.id,
-      spesiesId: item.spesiesId,
-      namaPanggilan: item.namaPanggilan,
-      namaIlmiah: item.namaIlmiah,
-      lokasi: item.lokasi,
-      tanggalMulai: item.tanggalMulai,
-      cahaya: item.cahaya,
-      penyiraman: item.penyiraman,
-      tingkatKesulitan: item.tingkatKesulitan,
-      foto: item.foto,
-      catatan: item.catatan,
-      jumlahJurnal: item.jumlahJurnal,
-    );
-  }
 
   @JsonKey(defaultValue: 0)
   final int id;
@@ -142,24 +123,6 @@ class Tanaman {
       diperbaruiPada: identical(diperbaruiPada, _tanamanUnset)
           ? this.diperbaruiPada
           : diperbaruiPada as String?,
-    );
-  }
-
-  /// Mengonversi ke [TanamanItem] agar tetap kompatibel dengan widget UI.
-  TanamanItem toPreviewItem() {
-    return TanamanItem(
-      id: id,
-      spesiesId: spesiesId,
-      namaPanggilan: namaPanggilan,
-      namaIlmiah: namaIlmiah,
-      lokasi: lokasi,
-      tanggalMulai: tanggalMulai,
-      cahaya: cahaya,
-      penyiraman: penyiraman,
-      tingkatKesulitan: tingkatKesulitan,
-      foto: foto,
-      catatan: catatan,
-      jumlahJurnal: jumlahJurnal,
     );
   }
 }

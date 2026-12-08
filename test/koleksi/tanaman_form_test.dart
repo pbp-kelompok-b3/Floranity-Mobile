@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:floranity_mobile/koleksi/models/koleksi_preview_data.dart';
+import 'package:floranity_mobile/koleksi/models/tanaman.dart';
 import 'package:floranity_mobile/koleksi/screens/tanaman_form_screen.dart';
 
 void main() {
@@ -20,7 +21,7 @@ void main() {
   testWidgets(
     'TanamanFormScreen pre-fills from species and submits draft on last step',
     (tester) async {
-      TanamanItem? result;
+      Tanaman? result;
       final species = sampleSpesiesList.first;
 
       await tester.pumpWidget(
@@ -29,7 +30,7 @@ void main() {
             builder: (context) => Scaffold(
               body: ElevatedButton(
                 onPressed: () async {
-                  result = await Navigator.of(context).push<TanamanItem>(
+                  result = await Navigator.of(context).push<Tanaman>(
                     MaterialPageRoute(
                       builder: (_) =>
                           TanamanFormScreen(initialSpesies: species),

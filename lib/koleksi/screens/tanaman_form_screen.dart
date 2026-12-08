@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:floranity_mobile/koleksi/models/koleksi_preview_data.dart';
+import 'package:floranity_mobile/koleksi/models/spesies.dart';
+import 'package:floranity_mobile/koleksi/models/tanaman.dart';
 import 'package:floranity_mobile/koleksi/theme/koleksi_theme.dart';
 import 'package:floranity_mobile/koleksi/widgets/tanaman_card.dart';
 
@@ -11,8 +12,8 @@ class TanamanFormScreen extends StatefulWidget {
     this.initialSpesies,
   });
 
-  final TanamanItem? existingTanaman;
-  final SpesiesItem? initialSpesies;
+  final Tanaman? existingTanaman;
+  final Spesies? initialSpesies;
 
   @override
   State<TanamanFormScreen> createState() => _TanamanFormScreenState();
@@ -113,10 +114,10 @@ class _TanamanFormScreenState extends State<TanamanFormScreen> {
     return [...base, current];
   }
 
-  TanamanItem _buildDraft() {
+  Tanaman _buildDraft() {
     final existing = widget.existingTanaman;
     final species = widget.initialSpesies;
-    return TanamanItem(
+    return Tanaman(
       id: existing?.id ?? 0,
       spesiesId: existing?.spesiesId ?? species?.id,
       namaPanggilan: _namaController.text.trim(),
@@ -370,7 +371,7 @@ class _TanamanFormScreenState extends State<TanamanFormScreen> {
 
   Widget _buildPreviewPanel() {
     final draft = _buildDraft();
-    final previewItem = TanamanItem(
+    final previewItem = Tanaman(
       id: draft.id,
       spesiesId: draft.spesiesId,
       namaPanggilan: draft.namaPanggilan.isEmpty

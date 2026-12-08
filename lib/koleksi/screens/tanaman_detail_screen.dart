@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:floranity_mobile/koleksi/config/koleksi_config.dart';
-import 'package:floranity_mobile/koleksi/models/koleksi_preview_data.dart';
+import 'package:floranity_mobile/koleksi/models/tanaman.dart';
 import 'package:floranity_mobile/koleksi/theme/koleksi_theme.dart';
 import 'package:floranity_mobile/koleksi/widgets/care_fact_grid.dart';
 import 'package:floranity_mobile/koleksi/widgets/koleksi_ui_helpers.dart';
@@ -16,9 +16,9 @@ class TanamanDetailScreen extends StatefulWidget {
     this.onOpenJournal,
   });
 
-  final TanamanItem tanaman;
-  final Future<TanamanItem?> Function(TanamanItem current)? onEdit;
-  final Future<bool> Function(TanamanItem current)? onDelete;
+  final Tanaman tanaman;
+  final Future<Tanaman?> Function(Tanaman current)? onEdit;
+  final Future<bool> Function(Tanaman current)? onDelete;
   final VoidCallback? onOpenCatalog;
   final VoidCallback? onOpenJournal;
 
@@ -27,7 +27,7 @@ class TanamanDetailScreen extends StatefulWidget {
 }
 
 class _TanamanDetailScreenState extends State<TanamanDetailScreen> {
-  late TanamanItem _tanaman;
+  late Tanaman _tanaman;
   bool _isDeleting = false;
 
   @override

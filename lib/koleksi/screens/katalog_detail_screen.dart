@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:floranity_mobile/koleksi/config/koleksi_config.dart';
 import 'package:floranity_mobile/koleksi/models/katalog_response.dart';
-import 'package:floranity_mobile/koleksi/models/koleksi_preview_data.dart';
+import 'package:floranity_mobile/koleksi/models/spesies.dart';
 import 'package:floranity_mobile/koleksi/theme/koleksi_theme.dart';
 import 'package:floranity_mobile/koleksi/widgets/care_fact_grid.dart';
 
@@ -16,18 +16,18 @@ class KatalogDetailScreen extends StatefulWidget {
     this.onAddSpesies,
   });
 
-  final SpesiesItem spesies;
+  final Spesies spesies;
   final bool detailTerkunci;
   final VoidCallback? onAddToCollection;
   final Future<KatalogDetailResponse?> Function(int spesiesId)? detailLoader;
-  final ValueChanged<SpesiesItem>? onAddSpesies;
+  final ValueChanged<Spesies>? onAddSpesies;
 
   @override
   State<KatalogDetailScreen> createState() => _KatalogDetailScreenState();
 }
 
 class _KatalogDetailScreenState extends State<KatalogDetailScreen> {
-  late SpesiesItem _spesies;
+  late Spesies _spesies;
   late bool _detailTerkunci;
   bool _isLoadingDetail = false;
 
@@ -47,7 +47,7 @@ class _KatalogDetailScreenState extends State<KatalogDetailScreen> {
       final response = await widget.detailLoader!(_spesies.id);
       if (!mounted || response == null) return;
       setState(() {
-        _spesies = response.spesies.toPreviewItem();
+        _spesies = response.spesies;
         _detailTerkunci = response.detailTerkunci;
       });
     } finally {

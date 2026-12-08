@@ -7,7 +7,6 @@ import 'package:http/testing.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:floranity_mobile/koleksi/models/katalog_response.dart';
-import 'package:floranity_mobile/koleksi/models/koleksi_preview_data.dart';
 import 'package:floranity_mobile/koleksi/models/spesies.dart';
 import 'package:floranity_mobile/koleksi/providers/koleksi_provider.dart';
 import 'package:floranity_mobile/koleksi/screens/katalog_detail_screen.dart';
@@ -219,12 +218,12 @@ void main() {
   testWidgets(
     'KatalogDetailScreen loads full details via detailLoader and passes updated species',
     (tester) async {
-      SpesiesItem? added;
+      Spesies? added;
 
       await tester.pumpWidget(
         MaterialApp(
           home: KatalogDetailScreen(
-            spesies: const SpesiesItem(id: 3005, namaUmum: 'Calathea Ringkas'),
+            spesies: const Spesies(id: 3005, namaUmum: 'Calathea Ringkas'),
             detailLoader: (_) async => const KatalogDetailResponse(
               detailTerkunci: true,
               spesies: Spesies(

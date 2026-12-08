@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:floranity_mobile/koleksi/config/koleksi_config.dart';
-import 'package:floranity_mobile/koleksi/models/koleksi_preview_data.dart';
+import 'package:floranity_mobile/koleksi/models/tanaman.dart';
 import 'package:floranity_mobile/koleksi/theme/koleksi_theme.dart';
 
 /// Kartu tanaman koleksi yang dapat digunakan ulang pada tampilan grid.
@@ -12,7 +12,7 @@ class TanamanCard extends StatelessWidget {
     this.onLongPress,
   });
 
-  final TanamanItem tanaman;
+  final Tanaman tanaman;
   final VoidCallback onTap;
   final VoidCallback? onLongPress;
 

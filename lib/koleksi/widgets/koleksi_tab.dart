@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:floranity_mobile/koleksi/config/koleksi_config.dart';
 import 'package:floranity_mobile/koleksi/models/koleksi_preview_data.dart';
+import 'package:floranity_mobile/koleksi/models/tanaman.dart';
 import 'package:floranity_mobile/koleksi/providers/koleksi_provider.dart';
 import 'package:floranity_mobile/koleksi/theme/koleksi_theme.dart';
 import 'package:floranity_mobile/koleksi/widgets/koleksi_ui_helpers.dart';
@@ -24,9 +25,9 @@ class KoleksiTab extends StatefulWidget {
     this.headerBanner,
   });
 
-  final List<TanamanItem>? items;
-  final ValueChanged<TanamanItem> onSelectTanaman;
-  final ValueChanged<TanamanItem>? onLongPressTanaman;
+  final List<Tanaman>? items;
+  final ValueChanged<Tanaman> onSelectTanaman;
+  final ValueChanged<Tanaman>? onLongPressTanaman;
   final VoidCallback? onExploreCatalog;
   final KoleksiProvider? provider;
   final Widget? headerBanner;
@@ -75,7 +76,7 @@ class _KoleksiTabState extends State<KoleksiTab> {
     }
   }
 
-  List<TanamanItem> get _localItems {
+  List<Tanaman> get _localItems {
     final source = widget.items ?? sampleTanamanList;
     final q = _query.trim().toLowerCase();
     final items = source.where((item) {
@@ -138,9 +139,7 @@ class _KoleksiTabState extends State<KoleksiTab> {
 
   Widget _buildContent(BuildContext context, KoleksiProvider? provider) {
     final isApiMode = provider != null;
-    final items = isApiMode
-        ? provider.koleksi.map((item) => item.toPreviewItem()).toList()
-        : _localItems;
+    final items = isApiMode ? provider.koleksi : _localItems;
     final totalBasis = isApiMode ? items : (widget.items ?? sampleTanamanList);
     final totalCatatan = totalBasis.fold<int>(
       0,
