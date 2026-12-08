@@ -11,7 +11,8 @@ class Post {
         required this.tag,
         required this.createdAt,
         required this.likesCount,
-        required this.isLiked,
+        required this.isUserLikes,
+        required this.isUserBookmarks,
         this.authorId,
         this.authorUsername,
     });
@@ -38,7 +39,10 @@ class Post {
     final int likesCount;
 
     @JsonKey(includeToJson: false)
-    final bool isLiked;
+    final bool isUserLikes;
+
+    @JsonKey(includeToJson: false)
+    final bool isUserBookmarks;
 
     Map<String, dynamic> toJson() => _$PostToJson(this);
 }
