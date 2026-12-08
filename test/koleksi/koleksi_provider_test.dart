@@ -308,5 +308,69 @@ void main() {
       expect(await provider.fetchKatalogDetail(3002), isNull);
       expect(provider.katalogError, isNotNull);
     });
+
+    test('clearKoleksiState resets filters, optimistic update preserves jumlahJurnal, and cache guards missing plugin', () async {
+      final completer = Completer<http.Response>();
+      final apiClient = KoleksiApiClient(
+        httpClient: MockClient((request) async {
+          if (request.method == 'GET') {
+            return http.Response(
+              jsonEncode([
+                {'id': 7, 'nama_panggilan': 'Monstera', 'jumlah_jurnal': 5},
+              ]),
+              200,
+            );
+          }
+          if (request.method == 'PUT') {
+            return completer.future;
+          }
+          return http.Response('', 404);
+        }),
+        baseUrlOverride: baseUrl,
+      );
+
+      final unsafeCache = KoleksiCache(
+        preferencesProvider: () =>
+            Future<SharedPreferences>.error(StateError('no storage plugin')),
+      );
+      await unsafeCache.saveKoleksi(const <Tanaman>[
+        Tanaman(id: 1, namaPanggilan: 'Test'),
+      ]);
+      expect(await unsafeCache.loadKoleksi(), isEmpty);
+      expect(await unsafeCache.loadKatalog(), isNull);
+      await unsafeCache.clearAll();
+
+      final provider = KoleksiProvider(
+        apiClient: apiClient,
+        cache: unsafeCache,
+      );
+      await provider.loadKoleksi(query: 'Monstera', urut: 'nama');
+      expect(provider.koleksiQuery, 'Monstera');
+      expect(provider.koleksiSort, 'nama');
+
+      final updateFuture = provider.updateTanaman(
+        7,
+        const Tanaman(id: 7, namaPanggilan: 'Monstera Baru'),
+      );
+      expect(provider.koleksi.single.namaPanggilan, 'Monstera Baru');
+      expect(provider.koleksi.single.jumlahJurnal, 5);
+
+      completer.complete(
+        http.Response(
+          jsonEncode({
+            'id': 7,
+            'nama_panggilan': 'Monstera Baru',
+            'jumlah_jurnal': 5,
+          }),
+          200,
+        ),
+      );
+      await updateFuture;
+
+      provider.clearKoleksiState();
+      expect(provider.koleksi, isEmpty);
+      expect(provider.koleksiQuery, '');
+      expect(provider.koleksiSort, 'terbaru');
+    });
   });
 }
