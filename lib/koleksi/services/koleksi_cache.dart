@@ -1,0 +1,103 @@
+import 'dart:convert';
+
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:floranity_mobile/koleksi/models/katalog_response.dart';
+import 'package:floranity_mobile/koleksi/models/tanaman.dart';
+
+/// Cache lokal berbasis `SharedPreferences` untuk koleksi pribadi dan katalog
+/// agar data terakhir tetap tersedia saat offline atau jaringan gagal.
+class KoleksiCache {
+  KoleksiCache({Future<SharedPreferences> Function()? preferencesProvider})
+    : _preferencesProvider =
+          preferencesProvider ?? SharedPreferences.getInstance;
+
+  static const String _koleksiKey = 'floranity_koleksi_cache_v1';
+  static const String _koleksiUpdatedAtKey = 'floranity_koleksi_updated_at_v1';
+  static const String _katalogKey = 'floranity_katalog_cache_v1';
+  static const String _katalogUpdatedAtKey = 'floranity_katalog_updated_at_v1';
+
+  final Future<SharedPreferences> Function() _preferencesProvider;
+
+  Future<void> saveKoleksi(List<Tanaman> items) async {
+    final prefs = await _preferencesProvider();
+    final encoded = jsonEncode(items.map((item) => item.toJson()).toList());
+    await prefs.setString(_koleksiKey, encoded);
+    await prefs.setString(
+      _koleksiUpdatedAtKey,
+      DateTime.now().toUtc().toIso8601String(),
+    );
+  }
+
+  Future<List<Tanaman>> loadKoleksi() async {
+    final prefs = await _preferencesProvider();
+    final raw = prefs.getString(_koleksiKey);
+    if (raw == null || raw.isEmpty) {
+      return const <Tanaman>[];
+    }
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! List) {
+        return const <Tanaman>[];
+      }
+      return decoded
+          .map(
+            (item) => Tanaman.fromJson(Map<String, dynamic>.from(item as Map)),
+          )
+          .toList(growable: false);
+    } catch (_) {
+      return const <Tanaman>[];
+    }
+  }
+
+  Future<DateTime?> loadKoleksiUpdatedAt() async {
+    final prefs = await _preferencesProvider();
+    final raw = prefs.getString(_koleksiUpdatedAtKey);
+    return raw == null ? null : DateTime.tryParse(raw);
+  }
+
+  Future<void> clearKoleksi() async {
+    final prefs = await _preferencesProvider();
+    await prefs.remove(_koleksiKey);
+    await prefs.remove(_koleksiUpdatedAtKey);
+  }
+
+  Future<void> saveKatalog(KatalogListResponse response) async {
+    final prefs = await _preferencesProvider();
+    await prefs.setString(_katalogKey, jsonEncode(response.toJson()));
+    await prefs.setString(
+      _katalogUpdatedAtKey,
+      DateTime.now().toUtc().toIso8601String(),
+    );
+  }
+
+  Future<KatalogListResponse?> loadKatalog() async {
+    final prefs = await _preferencesProvider();
+    final raw = prefs.getString(_katalogKey);
+    if (raw == null || raw.isEmpty) {
+      return null;
+    }
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map) {
+        return null;
+      }
+      return KatalogListResponse.fromJson(Map<String, dynamic>.from(decoded));
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<DateTime?> loadKatalogUpdatedAt() async {
+    final prefs = await _preferencesProvider();
+    final raw = prefs.getString(_katalogUpdatedAtKey);
+    return raw == null ? null : DateTime.tryParse(raw);
+  }
+
+  Future<void> clearAll() async {
+    final prefs = await _preferencesProvider();
+    await prefs.remove(_koleksiKey);
+    await prefs.remove(_koleksiUpdatedAtKey);
+    await prefs.remove(_katalogKey);
+    await prefs.remove(_katalogUpdatedAtKey);
+  }
+}
