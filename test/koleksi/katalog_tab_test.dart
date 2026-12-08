@@ -36,7 +36,9 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    await tester.pumpWidget(const MaterialApp(home: KoleksiPage()));
+    await tester.pumpWidget(
+      const MaterialApp(home: KoleksiPage(usePreviewData: true)),
+    );
 
     expect(find.text('Tambah tanaman'), findsOneWidget);
 

@@ -14,7 +14,9 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    await tester.pumpWidget(const MaterialApp(home: KoleksiPage()));
+    await tester.pumpWidget(
+      const MaterialApp(home: KoleksiPage(usePreviewData: true)),
+    );
 
     await tester.ensureVisible(find.text('Monstera meja belajar'));
     await tester.pumpAndSettle();
@@ -33,7 +35,9 @@ void main() {
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
 
-      await tester.pumpWidget(const MaterialApp(home: KoleksiPage()));
+      await tester.pumpWidget(
+        const MaterialApp(home: KoleksiPage(usePreviewData: true)),
+      );
 
       await tester.tap(find.text('Katalog Spesies'));
       await tester.pumpAndSettle();
