@@ -11,7 +11,7 @@ Dokumen ini menjelaskan secara transparan penggunaan alat bantu kecerdasan buata
 | **Antigravity (Google DeepMind)** | Rama Sanjaya (`koleksi` — Koleksi & Katalog Tanaman) | Perancangan struktur modul Flutter, bantuan implementasi endpoint DRF (`TokenAuthentication`, CORS, validasi, *query optimization*), pembuatan komponen UI & form multi-langkah, generasi kode model `@JsonSerializable`, penulisan *unit/widget test*, audit redundansi kode, dan *debugging* error integrasi. |
 |  | Syabil Wafi Ahdi (`journal` — Jadwal & Log Perawatan) |  |
 |  | Aksara Putra Fachruddin (`forum` — Forum & Observasi) |  |
-|  | Fatih Naufal Habibilah (`akun` — Autentikasi & Profil) |  |
+| **Codex (OpenAI)** | Fatih Naufal Habibilah (`akun` — Autentikasi & Profil) | Memindahkan alur daftar, masuk, keluar, dan pengelolaan profil dari web ke Flutter, mengintegrasikan sesi Django dan CSRF, serta menulis tes dan memperbaiki bug pada alur akun. |
 
 ---
 
