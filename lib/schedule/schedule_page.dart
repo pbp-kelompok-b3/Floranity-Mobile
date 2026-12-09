@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:floranity_mobile/koleksi/widgets/koleksi_ui_helpers.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -22,24 +23,25 @@ class SchedulePage extends StatelessWidget {
   final VoidCallback onOpenAccount, onOpenCollection;
   final DateTime Function()? now;
 
-  @override
+@override
   Widget build(BuildContext context) {
     final account = context.watch<AccountController>();
     if (account.profile == null) {
       return DecoratedBox(
         decoration: JournalStyle.background,
         child: ListView(
-          padding: const EdgeInsets.all(24),
+          padding: const EdgeInsets.fromLTRB(16, 24, 16, 16),
           children: [
-            const Icon(Icons.lock_outline, size: 40, color: JournalStyle.leaf),
-            const Text(
-              'Masuk untuk melihat jadwal penyiraman.',
-              textAlign: TextAlign.center,
-            ),
             Center(
-              child: FilledButton(
-                onPressed: onOpenAccount,
-                child: const Text('Masuk'),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 720),
+                child: KoleksiStateCard(
+                  icon: Icons.lock_outline,
+                  message: 'Masuk untuk melihat jadwal penyiraman.',
+                  actionLabel: 'Masuk',
+                  onAction: onOpenAccount,
+                  primaryAction: true,
+                ),
               ),
             ),
           ],
