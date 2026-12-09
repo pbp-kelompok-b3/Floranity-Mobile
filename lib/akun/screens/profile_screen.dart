@@ -64,54 +64,34 @@ class ProfileScreen extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Container(
-                    color: soft,
-                    padding: const EdgeInsets.fromLTRB(20, 24, 20, 42),
-                    child: Text(
-                      'Setiap daun punya cerita.',
-                      style: heading(21).copyWith(color: primary),
-                    ),
-                  ),
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+                    padding: const EdgeInsets.all(20),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        SizedBox(
-                          height: 66,
-                          child: Stack(
-                            clipBehavior: Clip.none,
-                            children: [
-                              Positioned(
-                                left: 0,
-                                top: -36,
-                                child: ProfileAvatar(profile, size: 92),
+                        Wrap(
+                          spacing: 16,
+                          runSpacing: 12,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            ProfileAvatar(profile, size: 76),
+                            if (owner != null)
+                              AccountButton(
+                                'Edit profil',
+                                outline: true,
+                                arrow: false,
+                                onPressed: busy
+                                    ? null
+                                    : () => Navigator.of(context).push<void>(
+                                        MaterialPageRoute(
+                                          builder: (_) =>
+                                              EditProfileScreen(account: owner),
+                                        ),
+                                      ),
                               ),
-                              if (owner != null)
-                                Positioned(
-                                  right: 0,
-                                  top: 6,
-                                  child: AccountButton(
-                                    'Edit profil',
-                                    outline: true,
-                                    arrow: false,
-                                    onPressed: busy
-                                        ? null
-                                        : () {
-                                            Navigator.of(context).push<void>(
-                                              MaterialPageRoute(
-                                                builder: (_) =>
-                                                    EditProfileScreen(
-                                                      account: owner,
-                                                    ),
-                                              ),
-                                            );
-                                          },
-                                  ),
-                                ),
-                            ],
-                          ),
+                          ],
                         ),
+                        const SizedBox(height: 12),
                         Text(profile.displayName, style: heading(28)),
                         Text('Tumbuh bersama sejak $date', style: mutedStyle),
                         const SizedBox(height: 18),

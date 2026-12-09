@@ -158,7 +158,7 @@ class AccountLink extends StatelessWidget {
   );
 }
 
-class AccountField extends StatelessWidget {
+class AccountField extends StatefulWidget {
   const AccountField({
     super.key,
     required this.label,
@@ -184,6 +184,14 @@ class AccountField extends StatelessWidget {
   final String? hint, help, error;
   final Iterable<String>? autofillHints;
   final ValueChanged<String>? onChanged;
+
+  @override
+  State<AccountField> createState() => _AccountFieldState();
+}
+
+class _AccountFieldState extends State<AccountField> {
+  bool _showPassword = false;
+
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.only(top: 22),
@@ -192,9 +200,9 @@ class AccountField extends StatelessWidget {
       children: [
         Text.rich(
           TextSpan(
-            text: label,
+            text: widget.label,
             children: [
-              if (required)
+              if (widget.required)
                 const TextSpan(
                   text: ' *',
                   style: TextStyle(color: danger),
@@ -205,21 +213,34 @@ class AccountField extends StatelessWidget {
         ),
         const SizedBox(height: 8),
         TextFormField(
-          controller: controller,
-          obscureText: obscure,
-          maxLines: maxLines,
-          maxLength: maxLength,
-          enabled: enabled,
-          autofillHints: autofillHints,
-          autocorrect: !obscure,
-          enableSuggestions: !obscure,
-          onChanged: onChanged,
-          validator: validator,
+          controller: widget.controller,
+          obscureText: widget.obscure && !_showPassword,
+          maxLines: widget.maxLines,
+          maxLength: widget.maxLength,
+          enabled: widget.enabled,
+          autofillHints: widget.autofillHints,
+          autocorrect: !widget.obscure,
+          enableSuggestions: !widget.obscure,
+          onChanged: widget.onChanged,
+          validator: widget.validator,
           style: bodyStyle,
           decoration: InputDecoration(
-            hintText: hint,
+            hintText: widget.hint,
+            suffixIcon: widget.obscure
+                ? IconButton(
+                    tooltip: _showPassword
+                        ? 'Sembunyikan password'
+                        : 'Tampilkan password',
+                    onPressed: widget.enabled
+                        ? () => setState(() => _showPassword = !_showPassword)
+                        : null,
+                    icon: Icon(
+                      _showPassword ? Icons.visibility_off : Icons.visibility,
+                    ),
+                  )
+                : null,
             counterText: '',
-            errorText: error,
+            errorText: widget.error,
             errorMaxLines: 5,
             contentPadding: const EdgeInsets.symmetric(
               horizontal: 16,
@@ -243,10 +264,10 @@ class AccountField extends StatelessWidget {
             ),
           ),
         ),
-        if (help != null)
+        if (widget.help != null)
           Padding(
             padding: const EdgeInsets.only(top: 8),
-            child: Text(help!, style: fineStyle),
+            child: Text(widget.help!, style: fineStyle),
           ),
       ],
     ),
