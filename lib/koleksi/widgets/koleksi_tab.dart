@@ -104,7 +104,8 @@ class _KoleksiTabState extends State<KoleksiTab> {
         final contentWidth = constraints.maxWidth > 1080
             ? 1080.0
             : constraints.maxWidth;
-        final columns = koleksiGridColumns(contentWidth - 32);
+        final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+        final columns = koleksiGridColumns((contentWidth - 32) / scale);
 
         return Align(
           alignment: Alignment.topCenter,
@@ -158,7 +159,7 @@ class _KoleksiTabState extends State<KoleksiTab> {
                             onChanged: (value) =>
                                 _onSearchChanged(value, provider),
                             decoration: koleksiInputDecoration(
-                              hint: 'Cari nama panggilan, spesies, atau lokasi',
+                              hint: 'Cari nama, spesies, atau lokasi',
                               radius: 14,
                               contentPadding: const EdgeInsets.symmetric(
                                 horizontal: 14,
@@ -238,15 +239,19 @@ class _KoleksiTabState extends State<KoleksiTab> {
                               ),
                             ),
                           ],
-                          const SizedBox(height: 6),
-                          Text(
-                            'Menampilkan ${items.length} tanaman'
-                            '${_query.trim().isNotEmpty ? ' untuk “${_query.trim()}”' : ''}.',
-                            style: const TextStyle(
-                              fontSize: 12.5,
-                              color: KoleksiColors.muted,
+                          if (_query.trim().isNotEmpty) ...[
+                            const SizedBox(height: 6),
+                            Semantics(
+                              liveRegion: true,
+                              child: Text(
+                                '${items.length} hasil untuk "${_query.trim()}".',
+                                style: const TextStyle(
+                                  fontSize: 12.5,
+                                  color: KoleksiColors.muted,
+                                ),
+                              ),
                             ),
-                          ),
+                          ],
                         ],
                       ),
                     ),
@@ -305,7 +310,7 @@ class _KoleksiTabState extends State<KoleksiTab> {
                           crossAxisCount: columns,
                           mainAxisSpacing: 12,
                           crossAxisSpacing: 12,
-                          mainAxisExtent: 256,
+                          mainAxisExtent: 256 + (scale - 1) * 152,
                         ),
                         delegate: SliverChildBuilderDelegate((context, index) {
                           final tanaman = items[index];

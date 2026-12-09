@@ -106,7 +106,10 @@ class TanamanCard extends StatelessWidget {
                           ],
                         ),
                       const Spacer(),
-                      Row(
+                      Wrap(
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 6,
+                        runSpacing: 4,
                         children: [
                           Container(
                             padding: const EdgeInsets.symmetric(
@@ -128,17 +131,11 @@ class TanamanCard extends StatelessWidget {
                           ),
                           if (tanaman.tanggalMulai != null &&
                               tanaman.tanggalMulai!.isNotEmpty) ...[
-                            const SizedBox(width: 6),
-                            Expanded(
-                              child: Text(
-                                tanaman.tanggalMulai!,
-                                textAlign: TextAlign.end,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontSize: 11,
-                                  color: KoleksiColors.muted,
-                                ),
+                            Text(
+                              tanaman.tanggalMulai!,
+                              style: const TextStyle(
+                                fontSize: 11,
+                                color: KoleksiColors.muted,
                               ),
                             ),
                           ],

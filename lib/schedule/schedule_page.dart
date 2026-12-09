@@ -23,7 +23,7 @@ class SchedulePage extends StatelessWidget {
   final VoidCallback onOpenAccount, onOpenCollection;
   final DateTime Function()? now;
 
-@override
+  @override
   Widget build(BuildContext context) {
     final account = context.watch<AccountController>();
     if (account.profile == null) {
@@ -98,6 +98,7 @@ class _ScheduleViewState extends State<ScheduleView>
   String _status = 'active';
   String? _error, _notice;
   bool _busy = false, _pendingRefresh = false;
+  bool _weatherAction = false;
   DateTime get _today => (widget.now ?? DateTime.now)();
   List<ScheduleEntry> get _filtered => _entries
       .where(
@@ -190,10 +191,14 @@ class _ScheduleViewState extends State<ScheduleView>
     }
   }
 
-  Future<void> _run(Future<void> Function() action) async {
+  Future<void> _run(
+    Future<void> Function() action, {
+    bool weatherAction = false,
+  }) async {
     if (!mounted || _busy) return;
     setState(() {
       _busy = true;
+      _weatherAction = weatherAction;
       _error = null;
       _notice = null;
     });
@@ -264,7 +269,7 @@ class _ScheduleViewState extends State<ScheduleView>
       if (!mounted) return;
       setState(() => _autoSync = enabled);
       if (enabled) await _load();
-    });
+    }, weatherAction: true);
   }
 
   Future<void> _synchronize() async {
@@ -280,7 +285,7 @@ class _ScheduleViewState extends State<ScheduleView>
       if (!mounted) return;
       setState(() => _notice = message);
       await _load();
-    });
+    }, weatherAction: true);
   }
 
   Future<void> _apply(String action, List<int> ids) async {
@@ -289,6 +294,7 @@ class _ScheduleViewState extends State<ScheduleView>
       final confirmed = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
+          scrollable: true,
           title: const Text('Catat penyiraman selesai?'),
           content: Text(
             '${ids.length} jadwal akan diselesaikan dan dicatat ke jurnal. Pastikan tanaman sudah disiram. Catatan ini tidak dapat dibatalkan dari jadwal.',
@@ -352,25 +358,23 @@ class _ScheduleViewState extends State<ScheduleView>
   );
   Widget _message(String message, {bool error = false}) => Semantics(
     liveRegion: true,
-    child: _panel(
-      Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            message,
-            style: TextStyle(
-              color: error
-                  ? Theme.of(context).colorScheme.error
-                  : JournalStyle.leaf,
-            ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          message,
+          style: TextStyle(
+            color: error
+                ? Theme.of(context).colorScheme.error
+                : JournalStyle.leaf,
           ),
-          if (error)
-            TextButton(
-              onPressed: _busy ? null : () => _refresh(forceLocation: true),
-              child: const Text('Coba lagi'),
-            ),
-        ],
-      ),
+        ),
+        if (error && !_weatherAction)
+          TextButton(
+            onPressed: _busy ? null : () => _refresh(forceLocation: true),
+            child: const Text('Coba lagi'),
+          ),
+      ],
     ),
   );
 
@@ -398,7 +402,7 @@ class _ScheduleViewState extends State<ScheduleView>
           onRefresh: () => _refresh(forceLocation: true),
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(16, 28, 16, 32),
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
             children: [
               Center(
                 child: ConstrainedBox(
@@ -406,16 +410,17 @@ class _ScheduleViewState extends State<ScheduleView>
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      const Text(
-                        'Jadwal penyiraman',
-                        style: JournalStyle.heading,
-                      ),
-                      const SizedBox(height: 8),
-                      const Text(
-                        'Sedikit perhatian, setiap hari.',
-                        style: TextStyle(color: JournalStyle.muted),
-                      ),
-                      const SizedBox(height: 24),
+                      if (_busy && !_weatherAction)
+                        const Padding(
+                          padding: EdgeInsets.only(bottom: 12),
+                          child: LinearProgressIndicator(
+                            semanticsLabel: 'Memuat jadwal',
+                          ),
+                        ),
+                      if (!_weatherAction && _notice != null)
+                        _panel(_message(_notice!)),
+                      if (!_weatherAction && _error != null)
+                        _panel(_message(_error!, error: true)),
                       _panel(
                         ScheduleCalendar(
                           today: _today,
@@ -426,20 +431,14 @@ class _ScheduleViewState extends State<ScheduleView>
                               _filter(() => _selectedDay = date),
                         ),
                       ),
-                      _weatherPanel(),
-                      if (_busy)
-                        const Padding(
-                          padding: EdgeInsets.only(bottom: 16),
-                          child: LinearProgressIndicator(
-                            semanticsLabel: 'Memuat jadwal',
-                          ),
-                        ),
-                      if (_notice != null) _message(_notice!),
-                      if (_error != null) _message(_error!, error: true),
                       _panel(
                         ExpansionTile(
                           tilePadding: EdgeInsets.zero,
+                          leading: const Icon(Icons.tune_outlined),
                           title: const Text('Filter dan tindakan'),
+                          subtitle: _selected.isEmpty
+                              ? null
+                              : Text('${_selected.length} jadwal dipilih'),
                           children: [
                             TextField(
                               key: const ValueKey('schedule-search'),
@@ -503,7 +502,9 @@ class _ScheduleViewState extends State<ScheduleView>
                               CheckboxListTile(
                                 contentPadding: EdgeInsets.zero,
                                 title: Text(
-                                  'Pilih semua yang terlihat (${_selected.length}/100)',
+                                  visible.length > 100
+                                      ? 'Pilih 100 jadwal pertama'
+                                      : 'Pilih semua (${visible.length})',
                                 ),
                                 value: visible
                                     .take(100)
@@ -577,7 +578,9 @@ class _ScheduleViewState extends State<ScheduleView>
                         style: const TextStyle(color: JournalStyle.muted),
                       ),
                       const SizedBox(height: 12),
-                      if (!_busy && visible.isEmpty)
+                      if (!_busy &&
+                          visible.isEmpty &&
+                          (_error == null || _weatherAction))
                         _panel(
                           Column(
                             children: [
@@ -600,6 +603,7 @@ class _ScheduleViewState extends State<ScheduleView>
                           ),
                         ),
                       for (final entry in visible) _entry(entry),
+                      _weatherPanel(),
                       const Text(
                         'Periksa kelembapan media tanam sebelum menyiram.',
                         style: TextStyle(
@@ -622,6 +626,13 @@ class _ScheduleViewState extends State<ScheduleView>
     Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        const Text(
+          'Pengaturan cuaca',
+          style: TextStyle(
+            fontWeight: FontWeight.w700,
+            color: JournalStyle.leaf,
+          ),
+        ),
         SwitchListTile.adaptive(
           contentPadding: EdgeInsets.zero,
           title: const Text('Sinkronisasi lokasi otomatis'),
@@ -678,23 +689,23 @@ class _ScheduleViewState extends State<ScheduleView>
             ),
           ],
         ),
+        if (_weatherAction) ...[
+          if (_busy)
+            const LinearProgressIndicator(
+              semanticsLabel: 'Menyinkronkan jadwal',
+            ),
+          if (_notice != null) _message(_notice!),
+          if (_error != null) _message(_error!, error: true),
+        ],
       ],
     ),
   );
 
   Widget _entry(ScheduleEntry entry) {
-    final date = MaterialLocalizations.of(context).formatMediumDate(entry.date);
     return _panel(
       Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            date,
-            style: const TextStyle(
-              color: JournalStyle.olive,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
           CheckboxListTile(
             contentPadding: EdgeInsets.zero,
             controlAffinity: ListTileControlAffinity.leading,

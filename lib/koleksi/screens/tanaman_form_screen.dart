@@ -1,7 +1,10 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:floranity_mobile/koleksi/models/spesies.dart';
 import 'package:floranity_mobile/koleksi/models/tanaman.dart';
+import 'package:floranity_mobile/koleksi/services/koleksi_api_client.dart';
 import 'package:floranity_mobile/koleksi/theme/koleksi_theme.dart';
+import 'package:floranity_mobile/widgets/discard_changes_dialog.dart';
 import 'package:floranity_mobile/koleksi/widgets/koleksi_ui_helpers.dart';
 import 'package:floranity_mobile/koleksi/widgets/tanaman_card.dart';
 
@@ -11,16 +14,19 @@ class TanamanFormScreen extends StatefulWidget {
     super.key,
     this.existingTanaman,
     this.initialSpesies,
+    this.onSave,
   });
 
   final Tanaman? existingTanaman;
   final Spesies? initialSpesies;
+  final Future<Tanaman> Function(Tanaman draft)? onSave;
 
   @override
   State<TanamanFormScreen> createState() => _TanamanFormScreenState();
 }
 
 class _TanamanFormScreenState extends State<TanamanFormScreen> {
+  final _scrollController = ScrollController();
   final List<GlobalKey<FormState>> _stepKeys = [
     GlobalKey<FormState>(),
     GlobalKey<FormState>(),
@@ -38,11 +44,16 @@ class _TanamanFormScreenState extends State<TanamanFormScreen> {
   late String _penyiraman;
   late String _kesulitan;
   int _currentStep = 0;
+  late final Map<String, dynamic> _originalDraft;
+  String? _saveError;
+  bool _saving = false;
+  bool _confirmingDiscard = false;
+  bool _closingAfterSave = false;
 
   static const List<String> _stepTitles = [
-    '1. Identitas',
-    '2. Perawatan',
-    '3. Foto & Pratinjau',
+    'Identitas',
+    'Perawatan',
+    'Foto dan pratinjau',
   ];
 
   static const List<String> _cahayaOptions = [
@@ -97,10 +108,12 @@ class _TanamanFormScreenState extends State<TanamanFormScreen> {
     _cahaya = existing?.cahaya ?? species?.cahaya ?? '';
     _penyiraman = existing?.penyiraman ?? species?.penyiraman ?? '';
     _kesulitan = existing?.tingkatKesulitan ?? species?.tingkatKesulitan ?? '';
+    _originalDraft = _buildDraft().toPayloadJson();
   }
 
   @override
   void dispose() {
+    _scrollController.dispose();
     _namaController.dispose();
     _ilmiahController.dispose();
     _lokasiController.dispose();
@@ -165,7 +178,7 @@ class _TanamanFormScreenState extends State<TanamanFormScreen> {
       firstDate: firstDate,
       lastDate: lastDate,
     );
-    if (picked != null) {
+    if (picked != null && mounted) {
       final y = picked.year.toString().padLeft(4, '0');
       final m = picked.month.toString().padLeft(2, '0');
       final d = picked.day.toString().padLeft(2, '0');
@@ -174,21 +187,57 @@ class _TanamanFormScreenState extends State<TanamanFormScreen> {
   }
 
   void _nextStep() {
-    if (!_stepKeys[_currentStep].currentState!.validate()) return;
-    if (_currentStep < _stepTitles.length - 1) {
-      setState(() => _currentStep += 1);
-    }
+    if (_stepKeys[_currentStep].currentState?.validate() != true) return;
+    if (_currentStep < _stepTitles.length - 1) _goToStep(_currentStep + 1);
   }
 
-  void _previousStep() {
-    if (_currentStep > 0) {
-      setState(() => _currentStep -= 1);
-    }
+  void _goToStep(int step) {
+    FocusScope.of(context).unfocus();
+    setState(() => _currentStep = step);
+    _scrollController.jumpTo(0);
   }
 
-  void _submit() {
-    if (!_stepKeys[_currentStep].currentState!.validate()) return;
-    Navigator.of(context).pop(_buildDraft());
+  Future<void> _cancel() async {
+    if (_saving || _confirmingDiscard || _closingAfterSave) return;
+    if (mapEquals(_originalDraft, _buildDraft().toPayloadJson())) {
+      Navigator.of(context).pop();
+      return;
+    }
+    _confirmingDiscard = true;
+    final discard = await confirmDiscardChanges(
+      context,
+      'Perubahan tanaman ini belum disimpan.',
+    );
+    if (!mounted) return;
+    _confirmingDiscard = false;
+    if (discard) Navigator.of(context).pop();
+  }
+
+  Future<void> _submit() async {
+    if (_saving || _closingAfterSave) return;
+    if (_stepKeys[_currentStep].currentState?.validate() != true) return;
+    final draft = _buildDraft();
+    final save = widget.onSave;
+    if (save == null) {
+      Navigator.of(context).pop(draft);
+      return;
+    }
+
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _saving = true;
+      _saveError = null;
+    });
+    try {
+      final saved = await save(draft);
+      if (!mounted) return;
+      _closingAfterSave = true;
+      Navigator.of(context).pop(saved);
+    } on KoleksiApiException catch (error) {
+      if (mounted) setState(() => _saveError = error.message);
+    } finally {
+      if (mounted && !_closingAfterSave) setState(() => _saving = false);
+    }
   }
 
   InputDecoration _inputDecoration({
@@ -401,12 +450,14 @@ class _TanamanFormScreenState extends State<TanamanFormScreen> {
                 color: KoleksiColors.leaf,
               ),
               SizedBox(width: 8),
-              Text(
-                'Pratinjau Kartu',
-                style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
-                  color: KoleksiColors.leaf,
+              Flexible(
+                child: Text(
+                  'Pratinjau Kartu',
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: KoleksiColors.leaf,
+                  ),
                 ),
               ),
             ],
@@ -420,7 +471,7 @@ class _TanamanFormScreenState extends State<TanamanFormScreen> {
           Center(
             child: SizedBox(
               width: 240,
-              height: 245,
+              height: 270 + MediaQuery.textScalerOf(context).scale(48) - 48,
               child: IgnorePointer(
                 child: TanamanCard(tanaman: previewItem, onTap: () {}),
               ),
@@ -435,139 +486,158 @@ class _TanamanFormScreenState extends State<TanamanFormScreen> {
   Widget build(BuildContext context) {
     final isEdit = widget.existingTanaman != null;
 
-    return Scaffold(
-      backgroundColor: KoleksiColors.paper,
-      appBar: AppBar(
-        title: Text(isEdit ? 'Ubah info tanaman' : 'Tambah tanaman'),
-        backgroundColor: KoleksiColors.surface,
-        foregroundColor: KoleksiColors.leaf,
-        elevation: 0,
-      ),
-      body: LayoutBuilder(
-        builder: (context, constraints) {
-          final isWide = constraints.maxWidth >= 820;
+    return PopScope<Tanaman>(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _cancel();
+      },
+      child: Scaffold(
+        backgroundColor: KoleksiColors.paper,
+        appBar: AppBar(
+          title: Text(isEdit ? 'Ubah info tanaman' : 'Tambah tanaman'),
+          leading: BackButton(onPressed: _saving ? null : _cancel),
+          automaticallyImplyLeading: false,
+          backgroundColor: KoleksiColors.surface,
+          foregroundColor: KoleksiColors.leaf,
+          elevation: 0,
+        ),
+        body: LayoutBuilder(
+          builder: (context, constraints) {
+            final isWide = constraints.maxWidth >= 820;
 
-          final formSection = Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: KoleksiColors.surface,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: KoleksiColors.border),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Row(
-                      children: [
-                        for (var i = 0; i < _stepTitles.length; i++) ...[
-                          if (i > 0) const SizedBox(width: 6),
-                          Expanded(
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 6,
-                                vertical: 8,
+            final formSection = Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: KoleksiColors.surface,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: KoleksiColors.border),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        'Langkah ${_currentStep + 1} dari ${_stepTitles.length}',
+                        style: Theme.of(context).textTheme.labelMedium,
+                      ),
+                      const SizedBox(height: 4),
+                      Semantics(
+                        header: true,
+                        child: Text(
+                          _stepTitles[_currentStep],
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      LinearProgressIndicator(
+                        value: (_currentStep + 1) / _stepTitles.length,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      const SizedBox(height: 18),
+                      AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 220),
+                        child: KeyedSubtree(
+                          key: ValueKey(_currentStep),
+                          child: IgnorePointer(
+                            ignoring: _saving,
+                            child: ExcludeFocus(
+                              excluding: _saving,
+                              child: _buildStepBody(),
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 20),
+                      if (_saveError case final error?)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 12),
+                          child: Semantics(
+                            liveRegion: true,
+                            child: Text(
+                              error,
+                              style: TextStyle(
+                                color: Theme.of(context).colorScheme.error,
                               ),
-                              decoration: BoxDecoration(
-                                color: i == _currentStep
-                                    ? KoleksiColors.leaf
-                                    : i < _currentStep
-                                    ? KoleksiColors.leafLight
-                                    : KoleksiColors.paper,
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                              child: Text(
-                                _stepTitles[i],
-                                textAlign: TextAlign.center,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                  color: i == _currentStep
-                                      ? Colors.white
-                                      : KoleksiColors.leaf,
+                            ),
+                          ),
+                        ),
+                      if (_saving)
+                        const LinearProgressIndicator(
+                          semanticsLabel: 'Menyimpan tanaman',
+                        ),
+                      OverflowBar(
+                        spacing: 8,
+                        overflowSpacing: 8,
+                        alignment: MainAxisAlignment.end,
+                        children: [
+                          if (_currentStep > 0) ...[
+                            OutlinedButton(
+                              onPressed: _saving
+                                  ? null
+                                  : () => _goToStep(_currentStep - 1),
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: KoleksiColors.leaf,
+                                side: const BorderSide(
+                                  color: KoleksiColors.border,
                                 ),
                               ),
+                              child: const Text('Sebelumnya'),
                             ),
-                          ),
-                        ],
-                      ],
-                    ),
-                    const SizedBox(height: 18),
-                    AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 220),
-                      child: KeyedSubtree(
-                        key: ValueKey(_currentStep),
-                        child: _buildStepBody(),
-                      ),
-                    ),
-                    const SizedBox(height: 20),
-                    Row(
-                      children: [
-                        if (_currentStep > 0) ...[
-                          OutlinedButton(
-                            onPressed: _previousStep,
-                            style: OutlinedButton.styleFrom(
-                              foregroundColor: KoleksiColors.leaf,
-                              side: const BorderSide(
-                                color: KoleksiColors.border,
-                              ),
-                            ),
-                            child: const Text('Sebelumnya'),
-                          ),
-                          const SizedBox(width: 10),
-                        ],
-                        Expanded(
-                          child: FilledButton(
-                            onPressed: _currentStep < _stepTitles.length - 1
+                          ],
+                          FilledButton(
+                            onPressed: _saving
+                                ? null
+                                : _currentStep < _stepTitles.length - 1
                                 ? _nextStep
                                 : _submit,
                             style: FilledButton.styleFrom(
                               backgroundColor: KoleksiColors.leaf,
                               foregroundColor: Colors.white,
-                              padding: const EdgeInsets.symmetric(vertical: 14),
+                              minimumSize: const Size(104, 48),
                             ),
                             child: Text(
-                              _currentStep < _stepTitles.length - 1
+                              _saving
+                                  ? 'Menyimpan…'
+                                  : _currentStep < _stepTitles.length - 1
                                   ? 'Lanjut'
                                   : 'Simpan',
                             ),
                           ),
-                        ),
-                      ],
-                    ),
-                  ],
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                if (!isWide && _currentStep == 2) ...[
+                  const SizedBox(height: 16),
+                  _buildPreviewPanel(),
+                ],
+              ],
+            );
+
+            return SingleChildScrollView(
+              controller: _scrollController,
+              padding: const EdgeInsets.all(16),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 1000),
+                  child: isWide
+                      ? Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(flex: 3, child: formSection),
+                            const SizedBox(width: 20),
+                            Expanded(flex: 2, child: _buildPreviewPanel()),
+                          ],
+                        )
+                      : formSection,
                 ),
               ),
-              if (!isWide && _currentStep == 2) ...[
-                const SizedBox(height: 16),
-                _buildPreviewPanel(),
-              ],
-            ],
-          );
-
-          return SingleChildScrollView(
-            padding: const EdgeInsets.all(16),
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 1000),
-                child: isWide
-                    ? Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(flex: 3, child: formSection),
-                          const SizedBox(width: 20),
-                          Expanded(flex: 2, child: _buildPreviewPanel()),
-                        ],
-                      )
-                    : formSection,
-              ),
-            ),
-          );
-        },
+            );
+          },
+        ),
       ),
     );
   }

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:provider/provider.dart';
 import 'package:floranity_mobile/akun/account_controller.dart';
 import 'package:floranity_mobile/akun/screens/profile_screen.dart';
@@ -6,10 +7,14 @@ import 'package:floranity_mobile/akun/services/account_api.dart';
 import 'package:floranity_mobile/akun/services/django_session.dart';
 import 'package:floranity_mobile/akun/akun_page.dart';
 import 'package:floranity_mobile/forum/forum_page.dart';
-import 'package:floranity_mobile/home/landing_page.dart';
+import 'package:floranity_mobile/home/screens/landing_page.dart';
+import 'package:floranity_mobile/home/screens/home_page.dart';
+import 'package:floranity_mobile/akun/screens/auth_screen.dart';
 import 'package:floranity_mobile/journal/widgets/journal_page.dart';
 import 'package:floranity_mobile/koleksi/koleksi_page.dart';
+import 'package:floranity_mobile/koleksi/theme/koleksi_theme.dart';
 import 'package:floranity_mobile/schedule/schedule_page.dart';
+import 'package:floranity_mobile/navigation/floranity_navigation_bar.dart';
 
 void main() {
   runApp(const MyApp());
@@ -28,16 +33,20 @@ class MyApp extends StatelessWidget {
       child: Builder(
         builder: (context) => MaterialApp(
           title: 'Floranity',
+          locale: const Locale('id'),
+          supportedLocales: const [Locale('id')],
+          localizationsDelegates: GlobalMaterialLocalizations.delegates,
           debugShowCheckedModeBanner: false,
           theme: ThemeData(
             colorScheme: ColorScheme.fromSeed(
               seedColor: const Color(0xff244d3b),
             ),
             fontFamily: 'DM Sans',
-            navigationBarTheme: const NavigationBarThemeData(
-              backgroundColor: Color(0xfffbfcf8),
-              indicatorColor: Color(0xffdfeccf),
-              height: 68,
+            scaffoldBackgroundColor: KoleksiColors.paper,
+            appBarTheme: const AppBarThemeData(
+              backgroundColor: KoleksiColors.surface,
+              foregroundColor: KoleksiColors.leaf,
+              surfaceTintColor: Colors.transparent,
             ),
             useMaterial3: true,
           ),
@@ -61,8 +70,9 @@ class MyApp extends StatelessWidget {
 }
 
 class MainNavigationPage extends StatefulWidget {
-  const MainNavigationPage({super.key, this.initialIndex = 0});
+  const MainNavigationPage({super.key, this.initialIndex = homeIndex});
 
+  static const homeIndex = 5;
   final int initialIndex;
 
   @override
@@ -71,6 +81,8 @@ class MainNavigationPage extends StatefulWidget {
 
 class _MainNavigationPageState extends State<MainNavigationPage> {
   late int _selectedIndex;
+  final _collectionKey = GlobalKey<KoleksiPageState>();
+  int _createLogRequest = 0;
 
   static const List<String> _titles = [
     'Koleksi',
@@ -78,6 +90,7 @@ class _MainNavigationPageState extends State<MainNavigationPage> {
     'Forum',
     'Akun',
     'Jadwal',
+    'Floranity',
   ];
 
   @override
@@ -91,58 +104,82 @@ class _MainNavigationPageState extends State<MainNavigationPage> {
     setState(() => _selectedIndex = index);
   }
 
+  void _openCollection({bool catalog = false, bool create = false}) {
+    _selectTab(0);
+    final collection = _collectionKey.currentState;
+    if (catalog) collection?.openCatalog();
+    if (create) collection?.addPlant();
+    if (!catalog && !create) collection?.showCollection();
+  }
+
+  Future<void> _register() async {
+    final account = context.read<AccountController>();
+    final username = await Navigator.of(context).push<String>(
+      MaterialPageRoute(
+        builder: (_) => AuthScreen(
+          account: account,
+          register: true,
+          onOpenLogin: () {
+            if (mounted) _selectTab(3);
+          },
+        ),
+      ),
+    );
+    if (mounted && username != null) _selectTab(3);
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(_titles[_selectedIndex])),
-      body: IndexedStack(
-        index: _selectedIndex,
-        children: [
-          KoleksiPage(active: _selectedIndex == 0),
-          JournalPage(
-            active: _selectedIndex == 1,
-            onOpenAccount: () => _selectTab(3),
-          ),
-          const ForumPage(),
-          const AkunPage(),
-          SchedulePage(
-            active: _selectedIndex == 4,
-            onOpenAccount: () => _selectTab(3),
-            onOpenCollection: () => _selectTab(0),
-          ),
-        ],
+      appBar: _selectedIndex == MainNavigationPage.homeIndex
+          ? null
+          : AppBar(title: Text(_titles[_selectedIndex])),
+      body: SafeArea(
+        top: false,
+        bottom: false,
+        child: IndexedStack(
+          index: _selectedIndex,
+          children: [
+            KoleksiPage(
+              key: _collectionKey,
+              active: _selectedIndex == 0,
+              onOpenAccount: () => _selectTab(3),
+            ),
+            JournalPage(
+              active: _selectedIndex == 1,
+              createRequest: _createLogRequest,
+              onOpenAccount: () => _selectTab(3),
+            ),
+            ForumPage(onOpenCatalog: () => _openCollection(catalog: true)),
+            const AkunPage(),
+            SchedulePage(
+              active: _selectedIndex == 4,
+              onOpenAccount: () => _selectTab(3),
+              onOpenCollection: _openCollection,
+            ),
+            HomePage(
+              active: _selectedIndex == MainNavigationPage.homeIndex,
+              onLogin: () => _selectTab(3),
+              onRegister: _register,
+              onCollection: () => _openCollection(),
+              onCatalog: () => _openCollection(catalog: true),
+              onAddPlant: () => _openCollection(create: true),
+              onJournal: () => _selectTab(1),
+              onLogCare: () {
+                _createLogRequest++;
+                _selectTab(1);
+              },
+              onSchedule: () => _selectTab(4),
+            ),
+          ],
+        ),
       ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _selectedIndex,
-        onDestinationSelected: _selectTab,
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.local_florist_outlined),
-            selectedIcon: Icon(Icons.local_florist),
-            label: 'Koleksi',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.book_outlined),
-            selectedIcon: Icon(Icons.book),
-            label: 'Jurnal',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.forum_outlined),
-            selectedIcon: Icon(Icons.forum),
-            label: 'Forum',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.person_outline),
-            selectedIcon: Icon(Icons.person),
-            label: 'Akun',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.calendar_month_outlined),
-            selectedIcon: Icon(Icons.calendar_month),
-            label: 'Jadwal',
-          ),
-        ],
-      ),
+      bottomNavigationBar: MediaQuery.viewInsetsOf(context).bottom > 0
+          ? null
+          : FloranityNavigationBar(
+              selectedTab: _selectedIndex,
+              onTabSelected: _selectTab,
+            ),
     );
   }
 }

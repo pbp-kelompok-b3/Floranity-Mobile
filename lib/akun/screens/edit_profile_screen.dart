@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
+import '../../widgets/discard_changes_dialog.dart';
 import '../account_controller.dart';
 import '../services/account_api.dart';
 import '../widgets/account_layout.dart';
@@ -20,14 +21,15 @@ class EditProfileScreen extends StatefulWidget {
 class _EditProfileScreenState extends State<EditProfileScreen> {
   static const _maxPhotoSize = 5 * 1024 * 1024;
   final _form = GlobalKey<FormState>();
-  late final _name = TextEditingController(
-    text: widget.account.profile?.displayName,
-  );
-  late final _bio = TextEditingController(text: widget.account.profile?.bio);
+  late final _initialName = widget.account.profile?.displayName ?? '';
+  late final _initialBio = widget.account.profile?.bio ?? '';
+  late final _name = TextEditingController(text: _initialName);
+  late final _bio = TextEditingController(text: _initialBio);
   Uint8List? _photo;
   String? _filename;
   bool _removePhoto = false;
   bool _picking = false;
+  bool _confirmingDiscard = false;
   Map<String, String> _errors = {};
   String? _error;
 
@@ -36,6 +38,25 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     _name.dispose();
     _bio.dispose();
     super.dispose();
+  }
+
+  Future<void> _cancel() async {
+    if (widget.account.busy || _picking || _confirmingDiscard) return;
+    if (_name.text == _initialName &&
+        _bio.text == _initialBio &&
+        _photo == null &&
+        !_removePhoto) {
+      Navigator.of(context).pop();
+      return;
+    }
+    _confirmingDiscard = true;
+    final discard = await confirmDiscardChanges(
+      context,
+      'Perubahan profilmu belum disimpan.',
+    );
+    if (!mounted) return;
+    _confirmingDiscard = false;
+    if (discard) Navigator.of(context).pop();
   }
 
   Future<void> _pickPhoto() async {
@@ -123,7 +144,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       final busy = widget.account.busy;
       return AccountLayout(
         title: 'Edit profil',
-        canPop: !busy && !_picking,
+        canPop: false,
+        onBack: busy || _picking ? null : _cancel,
         child: AccountPanel(
           child: profile == null
               ? const Text('Silakan masuk kembali untuk mengelola profilmu.')
@@ -222,7 +244,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                       ),
                       AccountLink(
                         'Batal',
-                        onTap: busy ? null : () => Navigator.of(context).pop(),
+                        onTap: busy || _picking ? null : _cancel,
                       ),
                     ],
                   ),

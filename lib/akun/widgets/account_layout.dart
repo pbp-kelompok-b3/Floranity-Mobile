@@ -9,12 +9,14 @@ class AccountLayout extends StatelessWidget {
     this.title,
     this.onRefresh,
     this.canPop = true,
+    this.onBack,
   });
 
   final Widget child;
   final String? title;
   final Future<void> Function()? onRefresh;
   final bool canPop;
+  final VoidCallback? onBack;
 
   @override
   Widget build(BuildContext context) {
@@ -38,8 +40,12 @@ class AccountLayout extends StatelessWidget {
 
     return PopScope(
       canPop: canPop,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) onBack?.call();
+      },
       child: Scaffold(
         appBar: AppBar(
+          leading: onBack == null ? null : BackButton(onPressed: onBack),
           title: Text(title!, style: heading(23)),
           backgroundColor: const Color(0xFFF7F7EF),
           foregroundColor: primary,

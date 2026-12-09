@@ -2,6 +2,8 @@ import 'package:floranity_mobile/koleksi/models/tanaman.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import '../../widgets/discard_changes_dialog.dart';
+
 import '../journal_api.dart';
 import '../models/journal_data.dart';
 import '../theme/journal_style.dart';
@@ -144,26 +146,13 @@ class _JournalFormState extends State<JournalForm> {
     }
 
     _confirmingDiscard = true;
-    final discard = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Buang perubahan?'),
-        content: const Text('Perubahan pada catatan ini belum disimpan.'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Buang'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Lanjut mengedit'),
-          ),
-        ],
-      ),
+    final discard = await confirmDiscardChanges(
+      context,
+      'Perubahan pada catatan ini belum disimpan.',
     );
     if (!mounted) return;
     _confirmingDiscard = false;
-    if (discard == true) Navigator.pop(context);
+    if (discard) Navigator.pop(context);
   }
 
   Future<void> _pickDate() async {

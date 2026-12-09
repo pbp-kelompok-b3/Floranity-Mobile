@@ -121,7 +121,8 @@ class _KatalogTabState extends State<KatalogTab> {
         final contentWidth = constraints.maxWidth > 1080
             ? 1080.0
             : constraints.maxWidth;
-        final columns = koleksiGridColumns(contentWidth - 32);
+        final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+        final columns = koleksiGridColumns((contentWidth - 32) / scale);
 
         return Align(
           alignment: Alignment.topCenter,
@@ -164,36 +165,48 @@ class _KatalogTabState extends State<KatalogTab> {
                             ),
                           ),
                           const SizedBox(height: 10),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: _FilterDropdown(
-                                  key: ValueKey('air-$_selectedAir'),
-                                  label: 'Kebutuhan air',
-                                  value: _selectedAir,
-                                  options: pilihanAir,
-                                  allLabel: 'Semua air',
-                                  onChanged: (val) => _onFilterChanged(
-                                    air: val ?? '',
-                                    provider: provider,
+                          LayoutBuilder(
+                            builder: (context, constraints) {
+                              final stacked =
+                                  constraints.maxWidth / scale < 320;
+                              final width = stacked
+                                  ? constraints.maxWidth
+                                  : (constraints.maxWidth - 10) / 2;
+                              return Wrap(
+                                spacing: 10,
+                                runSpacing: 10,
+                                children: [
+                                  SizedBox(
+                                    width: width,
+                                    child: _FilterDropdown(
+                                      key: ValueKey('air-$_selectedAir'),
+                                      label: 'Kebutuhan air',
+                                      value: _selectedAir,
+                                      options: pilihanAir,
+                                      allLabel: 'Semua air',
+                                      onChanged: (val) => _onFilterChanged(
+                                        air: val ?? '',
+                                        provider: provider,
+                                      ),
+                                    ),
                                   ),
-                                ),
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: _FilterDropdown(
-                                  key: ValueKey('cahaya-$_selectedCahaya'),
-                                  label: 'Kebutuhan cahaya',
-                                  value: _selectedCahaya,
-                                  options: pilihanCahaya,
-                                  allLabel: 'Semua cahaya',
-                                  onChanged: (val) => _onFilterChanged(
-                                    cahaya: val ?? '',
-                                    provider: provider,
+                                  SizedBox(
+                                    width: width,
+                                    child: _FilterDropdown(
+                                      key: ValueKey('cahaya-$_selectedCahaya'),
+                                      label: 'Kebutuhan cahaya',
+                                      value: _selectedCahaya,
+                                      options: pilihanCahaya,
+                                      allLabel: 'Semua cahaya',
+                                      onChanged: (val) => _onFilterChanged(
+                                        cahaya: val ?? '',
+                                        provider: provider,
+                                      ),
+                                    ),
                                   ),
-                                ),
-                              ),
-                            ],
+                                ],
+                              );
+                            },
                           ),
                           if (hasFilter) ...[
                             const SizedBox(height: 6),
@@ -296,7 +309,7 @@ class _KatalogTabState extends State<KatalogTab> {
                           crossAxisCount: columns,
                           mainAxisSpacing: 12,
                           crossAxisSpacing: 12,
-                          mainAxisExtent: 252,
+                          mainAxisExtent: 252 + (scale - 1) * 152,
                         ),
                         delegate: SliverChildBuilderDelegate((context, index) {
                           final spesies = items[index];

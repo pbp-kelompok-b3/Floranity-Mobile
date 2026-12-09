@@ -3,6 +3,36 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:floranity_mobile/schedule/widgets/schedule_calendar.dart';
 
 void main() {
+  testWidgets('compact forecast keeps all seven days selectable', (
+    tester,
+  ) async {
+    final today = DateTime(2026, 12, 30);
+    DateTime? selected;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SizedBox(
+            width: 280,
+            child: ScheduleCalendar(
+              today: today,
+              selected: today,
+              entries: const [],
+              onSelected: (date) => selected = date,
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(find.byType(ChoiceChip), findsNWidgets(7));
+    final last = find.byKey(
+      ValueKey('schedule-day-${DateTime(2027, 1, 5).toIso8601String()}'),
+    );
+    expect(tester.getSize(last).height, greaterThanOrEqualTo(48));
+    await tester.tap(last);
+    expect(selected, DateTime(2027, 1, 5));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('calendar clamps the displayed month after a date rollover', (
     tester,
   ) async {

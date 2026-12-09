@@ -54,21 +54,21 @@ class JournalEntryCard extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(8),
-            child: SizedBox.square(
-              dimension: 64,
-              child: photo == null || photo.isEmpty
-                  ? placeholder
-                  : Image.network(
-                      photoUri(photo).toString(),
-                      fit: BoxFit.cover,
-                      semanticLabel: "Foto ${entry.plantName}",
-                      errorBuilder: (_, _, _) => placeholder,
-                    ),
+          if (photo != null && photo.isNotEmpty) ...[
+            ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: SizedBox.square(
+                dimension: 64,
+                child: Image.network(
+                  photoUri(photo).toString(),
+                  fit: BoxFit.cover,
+                  semanticLabel: "Foto ${entry.plantName}",
+                  errorBuilder: (_, _, _) => placeholder,
+                ),
+              ),
             ),
-          ),
-          const SizedBox(width: 12),
+            const SizedBox(width: 12),
+          ],
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -125,7 +125,7 @@ class JournalEntryCard extends StatelessWidget {
                     children: [
                       TextButton(
                         onPressed: onCancelDelete,
-                        child: const Text('Urungkan'),
+                        child: const Text('Batal'),
                       ),
                       OutlinedButton(
                         onPressed: onConfirmDelete,

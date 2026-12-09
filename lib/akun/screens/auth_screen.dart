@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 
 import '../account_controller.dart';
 import '../services/account_api.dart';
@@ -7,10 +6,16 @@ import '../widgets/account_layout.dart';
 import '../widgets/account_style.dart';
 
 class AuthScreen extends StatefulWidget {
-  const AuthScreen({super.key, required this.account, this.register = false});
+  const AuthScreen({
+    super.key,
+    required this.account,
+    this.register = false,
+    this.onOpenLogin,
+  });
 
   final AccountController account;
   final bool register;
+  final VoidCallback? onOpenLogin;
 
   @override
   State<AuthScreen> createState() => _AuthScreenState();
@@ -39,6 +44,7 @@ class _AuthScreenState extends State<AuthScreen> {
       _error = null;
     });
     if (_form.currentState?.validate() != true) return;
+    FocusScope.of(context).unfocus();
 
     try {
       if (widget.register) {
@@ -109,27 +115,6 @@ class _AuthScreenState extends State<AuthScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                if (!register)
-                  Container(
-                    constraints: const BoxConstraints(minHeight: 110),
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: soft,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            'Ruang kecil untuk tumbuh lebih baik.',
-                            style: heading(23).copyWith(color: primary),
-                          ),
-                        ),
-                        SvgPicture.asset('assets/images/plant.svg', width: 88),
-                      ],
-                    ),
-                  ),
-                if (!register) const SizedBox(height: 24),
                 Text(
                   register
                       ? 'Mulai kebun ceritamu.'
@@ -197,7 +182,10 @@ class _AuthScreenState extends State<AuthScreen> {
                   onTap: busy
                       ? null
                       : register
-                      ? () => Navigator.of(context).pop()
+                      ? () {
+                          Navigator.of(context).pop();
+                          widget.onOpenLogin?.call();
+                        }
                       : _openRegistration,
                 ),
               ],
