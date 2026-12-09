@@ -9,6 +9,7 @@ import 'package:floranity_mobile/forum/forum_page.dart';
 import 'package:floranity_mobile/home/landing_page.dart';
 import 'package:floranity_mobile/journal/widgets/journal_page.dart';
 import 'package:floranity_mobile/koleksi/koleksi_page.dart';
+import 'package:floranity_mobile/schedule/schedule_page.dart';
 
 void main() {
   runApp(const MyApp());
@@ -71,7 +72,13 @@ class MainNavigationPage extends StatefulWidget {
 class _MainNavigationPageState extends State<MainNavigationPage> {
   late int _selectedIndex;
 
-  static const List<String> _titles = ['Koleksi', 'Jurnal', 'Forum', 'Akun'];
+  static const List<String> _titles = [
+    'Koleksi',
+    'Jurnal',
+    'Forum',
+    'Akun',
+    'Jadwal',
+  ];
 
   @override
   void initState() {
@@ -98,6 +105,11 @@ class _MainNavigationPageState extends State<MainNavigationPage> {
           ),
           const ForumPage(),
           const AkunPage(),
+          SchedulePage(
+            active: _selectedIndex == 4,
+            onOpenAccount: () => _selectTab(3),
+            onOpenCollection: () => _selectTab(0),
+          ),
         ],
       ),
       bottomNavigationBar: NavigationBar(
@@ -123,6 +135,11 @@ class _MainNavigationPageState extends State<MainNavigationPage> {
             icon: Icon(Icons.person_outline),
             selectedIcon: Icon(Icons.person),
             label: 'Akun',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.calendar_month_outlined),
+            selectedIcon: Icon(Icons.calendar_month),
+            label: 'Jadwal',
           ),
         ],
       ),
