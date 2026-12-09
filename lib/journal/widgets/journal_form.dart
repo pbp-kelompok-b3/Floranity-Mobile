@@ -346,12 +346,15 @@ class _JournalFormState extends State<JournalForm> {
                             _field('plant_name'),
                             _field('plant_species'),
                             _field('plant_type'),
-                            ListTile(
-                              contentPadding: EdgeInsets.zero,
-                              leading: const Icon(Icons.event),
-                              title: const Text('Waktu aktivitas'),
-                              subtitle: Text('$date · $time'),
-                              onTap: _saving ? null : _pickDate,
+                            Material(
+                              type: MaterialType.transparency,
+                              child: ListTile(
+                                contentPadding: EdgeInsets.zero,
+                                leading: const Icon(Icons.event),
+                                title: const Text('Waktu aktivitas'),
+                                subtitle: Text('$date · $time'),
+                                onTap: _saving ? null : _pickDate,
+                              ),
                             ),
                             DropdownButtonFormField<String>(
                               isExpanded: true,
@@ -399,14 +402,17 @@ class _JournalFormState extends State<JournalForm> {
                           _field('notes'),
                           if ((widget.log?['photo'] as String?)?.isNotEmpty ??
                               false)
-                            CheckboxListTile(
-                              contentPadding: EdgeInsets.zero,
-                              title: const Text('Hapus foto yang ada'),
-                              value: _removePhoto,
-                              onChanged: _saving
-                                  ? null
-                                  : (value) =>
-                                        setState(() => _removePhoto = value!),
+                            Material(
+                              type: MaterialType.transparency,
+                              child: CheckboxListTile(
+                                contentPadding: EdgeInsets.zero,
+                                title: const Text('Hapus foto yang ada'),
+                                value: _removePhoto,
+                                onChanged: _saving
+                                    ? null
+                                    : (value) =>
+                                          setState(() => _removePhoto = value!),
+                              ),
                             ),
                         ]),
                         if (_error != null)
