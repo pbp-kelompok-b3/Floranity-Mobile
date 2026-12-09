@@ -65,14 +65,14 @@ flutter:
   # the material Icons class.
   uses-material-design: true
   assets:
-    - assets/akun/plant.svg
+    - assets/images/plant.svg
   fonts:
     - family: Gidole
       fonts:
-        - asset: assets/akun/Gidole-Regular.ttf
+        - asset: assets/fonts/Gidole-Regular.ttf
     - family: Doppio One
       fonts:
-        - asset: assets/akun/DoppioOne-Regular.ttf
+        - asset: assets/fonts/DoppioOne-Regular.ttf
 
   # To add assets to your application, add an assets section, like this:
   # assets:

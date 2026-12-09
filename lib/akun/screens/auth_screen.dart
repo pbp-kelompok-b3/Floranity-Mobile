@@ -124,7 +124,7 @@ class _AuthScreenState extends State<AuthScreen> {
                             style: heading(23).copyWith(color: primary),
                           ),
                         ),
-                        SvgPicture.asset('assets/akun/plant.svg', width: 88),
+                        SvgPicture.asset('assets/images/plant.svg', width: 88),
                       ],
                     ),
                   ),
