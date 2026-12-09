@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:floranity_mobile/koleksi/config/koleksi_config.dart';
 import 'package:floranity_mobile/koleksi/models/tanaman.dart';
 import 'package:floranity_mobile/koleksi/theme/koleksi_theme.dart';
+import 'package:floranity_mobile/koleksi/widgets/koleksi_ui_helpers.dart';
 
 /// Kartu tanaman koleksi yang dapat digunakan ulang pada tampilan grid.
 class TanamanCard extends StatelessWidget {
@@ -18,7 +18,7 @@ class TanamanCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final imageUrl = KoleksiConfig.resolveMediaUrl(tanaman.foto);
+    final imageUrl = resolveKoleksiMediaUrl(tanaman.foto);
 
     return Material(
       color: KoleksiColors.surface,

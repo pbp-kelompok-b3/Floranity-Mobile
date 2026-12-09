@@ -14,7 +14,4 @@ class KoleksiColors {
   static const Color muted = Color(0xFF6E7B70);
   static const Color border = Color(0x1F244D3B);
   static const Color danger = Color(0xFF9B2C2C);
-  static const Color dangerBg = Color(0xFFFDF2F2);
-  static const Color warmBg = Color(0xFFFBF0CA);
-  static const Color warmText = Color(0xFF8A6512);
 }

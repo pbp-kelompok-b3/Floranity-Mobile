@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:floranity_mobile/koleksi/models/spesies.dart';
 import 'package:floranity_mobile/koleksi/models/tanaman.dart';
 import 'package:floranity_mobile/koleksi/theme/koleksi_theme.dart';
+import 'package:floranity_mobile/koleksi/widgets/koleksi_ui_helpers.dart';
 import 'package:floranity_mobile/koleksi/widgets/tanaman_card.dart';
 
 /// Form multi-langkah untuk menambah, menyalin dari katalog, atau mengubah tanaman.
@@ -149,12 +150,20 @@ class _TanamanFormScreenState extends State<TanamanFormScreen> {
 
   Future<void> _pickDate() async {
     final now = DateTime.now();
+    final firstDate = DateTime(2000);
+    final lastDate = DateTime(now.year + 2);
     final parsed = DateTime.tryParse(_tanggalController.text.trim());
+    var initialDate = parsed ?? now;
+    if (initialDate.isBefore(firstDate)) {
+      initialDate = firstDate;
+    } else if (initialDate.isAfter(lastDate)) {
+      initialDate = lastDate;
+    }
     final picked = await showDatePicker(
       context: context,
-      initialDate: parsed ?? now,
-      firstDate: DateTime(2000),
-      lastDate: DateTime(now.year + 2),
+      initialDate: initialDate,
+      firstDate: firstDate,
+      lastDate: lastDate,
     );
     if (picked != null) {
       final y = picked.year.toString().padLeft(4, '0');
@@ -187,24 +196,10 @@ class _TanamanFormScreenState extends State<TanamanFormScreen> {
     String? hint,
     Widget? suffixIcon,
   }) {
-    return InputDecoration(
-      labelText: label,
-      hintText: hint,
+    return koleksiInputDecoration(
+      label: label,
+      hint: hint,
       suffixIcon: suffixIcon,
-      filled: true,
-      fillColor: KoleksiColors.surface,
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: KoleksiColors.border),
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: KoleksiColors.border),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: KoleksiColors.leaf, width: 1.4),
-      ),
     );
   }
 
