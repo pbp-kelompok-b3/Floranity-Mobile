@@ -101,6 +101,7 @@ class _AuthScreenState extends State<AuthScreen> {
     final error = _error ?? (!register ? widget.account.sessionNotice : null);
     return AccountLayout(
       title: register ? 'Daftar' : null,
+      canPop: !busy,
       child: AccountPanel(
         child: AutofillGroup(
           child: Form(

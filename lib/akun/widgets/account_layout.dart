@@ -8,11 +8,13 @@ class AccountLayout extends StatelessWidget {
     required this.child,
     this.title,
     this.onRefresh,
+    this.canPop = true,
   });
 
   final Widget child;
   final String? title;
   final Future<void> Function()? onRefresh;
+  final bool canPop;
 
   @override
   Widget build(BuildContext context) {
@@ -34,13 +36,16 @@ class AccountLayout extends StatelessWidget {
     );
     if (title == null) return SizedBox.expand(child: body);
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(title!, style: heading(23)),
-        backgroundColor: const Color(0xFFF7F7EF),
-        foregroundColor: primary,
+    return PopScope(
+      canPop: canPop,
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(title!, style: heading(23)),
+          backgroundColor: const Color(0xFFF7F7EF),
+          foregroundColor: primary,
+        ),
+        body: SafeArea(child: body),
       ),
-      body: SafeArea(child: body),
     );
   }
 }

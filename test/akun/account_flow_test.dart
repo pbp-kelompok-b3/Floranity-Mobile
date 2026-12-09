@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -71,6 +72,13 @@ void main() {
 
       expect(signedIn, isTrue, reason: path);
       expect(request.headers['Cookie'], contains('sessionid=member'));
+      if (path.endsWith('/me/')) {
+        return json({
+          ...profile,
+          'username': 'pakis',
+          'email': 'pakis@example.test',
+        });
+      }
       if (path.endsWith('/logout/')) {
         signedIn = false;
         return http.Response(
@@ -98,6 +106,11 @@ void main() {
     await tap('Akun');
     expect(find.text('Kembali ke ruang tumbuhmu.'), findsOneWidget);
     final fields = find.byType(TextFormField);
+    await tester.showKeyboard(fields.at(0));
+    expect(tester.testTextInput.isVisible, isTrue);
+    await tap('Forum');
+    expect(tester.testTextInput.isVisible, isFalse);
+    await tap('Akun');
     await tester.enterText(fields.at(0), 'pakis');
     await tester.enterText(fields.at(1), 'Password-123');
     await tap('Masuk');
@@ -133,6 +146,65 @@ void main() {
     );
     expect(tester.takeException(), isNull);
 
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('registration cannot be dismissed while it is submitted', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final submission = Completer<http.Response>();
+    var registerRequests = 0;
+    final client = MockClient((request) async {
+      switch (request.url.path) {
+        case '/api/v1/akun/csrf/':
+          return http.Response('{"csrfToken":"test-csrf"}', 200);
+        case '/api/v1/akun/register/':
+          registerRequests++;
+          return submission.future;
+        default:
+          return http.Response('{"results":[]}', 200);
+      }
+    });
+    final api = AccountApi(
+      DjangoSession(baseUrl: 'https://floranity.test', client: client),
+    );
+    await tester.pumpWidget(MyApp(accountApi: api));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Akun').hitTestable());
+    await tester.pumpAndSettle();
+    final registration = find.text('Belum punya akun? Daftar');
+    await tester.ensureVisible(registration);
+    await tester.tap(registration);
+    await tester.pumpAndSettle();
+
+    final fields = find.byType(TextFormField);
+    await tester.enterText(fields.at(0), 'pakis');
+    await tester.enterText(fields.at(1), 'Password-123');
+    await tester.enterText(fields.at(2), 'Password-123');
+
+    final submit = find.widgetWithText(FilledButton, 'Daftar');
+    await tester.ensureVisible(submit);
+    await tester.tap(submit);
+    await tester.pump();
+    expect(registerRequests, 1);
+
+    final navigator = Navigator.of(
+      tester.element(find.text('Mulai kebun ceritamu.')),
+    );
+    await navigator.maybePop();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('Mulai kebun ceritamu.'), findsOneWidget);
+
+    submission.complete(http.Response('{}', 201));
+    await tester.pumpAndSettle();
+    expect(find.text('Akun berhasil dibuat. Silakan masuk.'), findsOneWidget);
+    expect(
+      tester.widget<TextFormField>(fields.first).controller?.text,
+      'pakis',
+    );
     await tester.pumpWidget(const SizedBox.shrink());
   });
 }

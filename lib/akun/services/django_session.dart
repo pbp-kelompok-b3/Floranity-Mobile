@@ -147,17 +147,18 @@ class DjangoSession extends http.BaseClient {
     }
     if (_authenticated && response.statusCode == 401) {
       onSessionExpired?.call();
-    } else if (_authenticated && response.statusCode == 403) {
+    } else if (response.statusCode == 403) {
       final buffered = await http.Response.fromStream(response);
       if (revision == _revision) {
         try {
           final payload = jsonDecode(utf8.decode(buffered.bodyBytes));
           final detail = payload is Map ? payload['detail'] : null;
-          if (detail == 'Authentication credentials were not provided.' ||
-              detail == 'Data autentikasi tidak diberikan.') {
-            onSessionExpired?.call();
-          } else if (detail is String && detail.startsWith('CSRF Failed:')) {
+          if (detail is String && detail.startsWith('CSRF Failed:')) {
             _csrf = null;
+          } else if (_authenticated &&
+              (detail == 'Authentication credentials were not provided.' ||
+                  detail == 'Data autentikasi tidak diberikan.')) {
+            onSessionExpired?.call();
           }
         } on FormatException {
           // Pass non-JSON errors to the caller.

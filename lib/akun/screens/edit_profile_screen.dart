@@ -123,6 +123,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       final busy = widget.account.busy;
       return AccountLayout(
         title: 'Edit profil',
+        canPop: !busy && !_picking,
         child: AccountPanel(
           child: profile == null
               ? const Text('Silakan masuk kembali untuk mengelola profilmu.')

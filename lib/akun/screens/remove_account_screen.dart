@@ -52,6 +52,7 @@ class _RemoveAccountScreenState extends State<RemoveAccountScreen> {
       final name = widget.account.profile?.displayName;
       return AccountLayout(
         title: 'Hapus akun',
+        canPop: !busy,
         child: AccountPanel(
           child: name == null
               ? const Text('Silakan masuk kembali untuk mengelola akunmu.')

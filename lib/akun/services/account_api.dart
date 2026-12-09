@@ -27,9 +27,13 @@ class AccountApi {
 
   final DjangoSession session;
 
-  Future<Profile> login(String username, String password) => _profile(
-    _request('POST', 'login/', {'username': username, 'password': password}),
-  );
+  Future<Profile> login(String username, String password) async {
+    await _request('POST', 'login/', {
+      'username': username,
+      'password': password,
+    });
+    return me(); // Confirm Django received the session cookie before signing in.
+  }
 
   Future<void> register(
     String username,

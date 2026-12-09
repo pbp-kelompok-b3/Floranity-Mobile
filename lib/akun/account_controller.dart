@@ -36,8 +36,13 @@ class AccountController extends ChangeNotifier {
   }
 
   Future<void> login(String username, String password) => _run(() async {
-    _profile = await api.login(username.trim(), password);
-    api.session.markSignedIn();
+    try {
+      _profile = await api.login(username.trim(), password);
+      api.session.markSignedIn();
+    } on AccountApiException {
+      if (_profile == null) api.session.clear();
+      rethrow;
+    }
   });
 
   Future<void> register(
