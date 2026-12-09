@@ -10,10 +10,27 @@ import '../theme/journal_style.dart';
 import 'journal_form.dart';
 
 class JournalPage extends StatelessWidget {
-  const JournalPage({super.key});
+  const JournalPage({
+    super.key,
+    this.account,
+    this.plantId,
+    this.active = true,
+    this.onEntriesChanged,
+  });
+
+  final AccountController? account;
+  final int? plantId;
+  final bool active;
+  final VoidCallback? onEntriesChanged;
 
   @override
   Widget build(BuildContext context) {
+    if (this.account case final controller?) {
+      return ListenableBuilder(
+        listenable: controller,
+        builder: (context, _) => _buildView(controller),
+      );
+    }
     final account = context.watch<AccountController?>();
     if (account == null) {
       return ChangeNotifierProvider(
@@ -26,14 +43,28 @@ class JournalPage extends StatelessWidget {
     return _buildView(account);
   }
 
-  Widget _buildView(AccountController account) =>
-      _JournalView(key: ValueKey(account.profile?.userId), account: account);
+  Widget _buildView(AccountController account) => _JournalView(
+    key: ValueKey(account.profile?.userId),
+    account: account,
+    plantId: plantId,
+    active: active,
+    onEntriesChanged: onEntriesChanged,
+  );
 }
 
 class _JournalView extends StatefulWidget {
-  const _JournalView({super.key, required this.account});
+  const _JournalView({
+    super.key,
+    required this.account,
+    required this.plantId,
+    required this.active,
+    this.onEntriesChanged,
+  });
 
   final AccountController account;
+  final int? plantId;
+  final bool active;
+  final VoidCallback? onEntriesChanged;
 
   @override
   State<_JournalView> createState() => _JournalViewState();
@@ -50,19 +81,32 @@ class _JournalViewState extends State<_JournalView> {
   String _plant = '';
   String? _error;
   bool _busy = false;
+  bool _reloadOnIdle = false;
   String? _pendingDelete;
   bool _filteredResults = false;
   List<JournalData> _logs = [];
   List<JournalData> _plants = [];
   JournalData _choices = {};
+  JournalData? get _scopedPlant =>
+      _plants.where((item) => item['id'] == widget.plantId).firstOrNull;
+
+  bool get _canCreate =>
+      !_busy &&
+      _choices.isNotEmpty &&
+      (widget.plantId == null || _scopedPlant != null);
 
   @override
   void initState() {
     super.initState();
-    if (widget.account.profile != null) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _run(_load);
-      });
+    if (widget.active && widget.account.profile != null) _run(_load);
+  }
+
+  @override
+  void didUpdateWidget(covariant _JournalView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.active && !oldWidget.active && widget.account.profile != null) {
+      _reloadOnIdle = _busy;
+      if (!_busy) _run(_load);
     }
   }
 
@@ -87,6 +131,10 @@ class _JournalViewState extends State<_JournalView> {
     } finally {
       if (mounted) {
         setState(() => _busy = false);
+        if (_reloadOnIdle && widget.active) {
+          _reloadOnIdle = false;
+          await _run(_load);
+        }
       }
     }
   }
@@ -95,6 +143,7 @@ class _JournalViewState extends State<_JournalView> {
     final search = _search.text.trim();
     try {
       final choices = await _api.choices();
+      if (!mounted) return;
       final plants = await _api.plants();
       if (!mounted) return;
       final plant = plants.any((item) => item['id'].toString() == _plant)
@@ -104,7 +153,8 @@ class _JournalViewState extends State<_JournalView> {
         if (search.isNotEmpty) 'q': search,
         if (_activity.isNotEmpty) 'activity': _activity,
         if (_health.isNotEmpty) 'health_status': _health,
-        if (plant.isNotEmpty) 'plant': plant,
+        if (widget.plantId != null || plant.isNotEmpty)
+          'plant': widget.plantId?.toString() ?? plant,
       };
       final logs = await _api.logs(query);
       if (!mounted) return;
@@ -113,7 +163,8 @@ class _JournalViewState extends State<_JournalView> {
         _choices = choices;
         _plants = plants;
         _logs = logs;
-        _filteredResults = query.isNotEmpty;
+        _filteredResults =
+            query.keys.any((key) => key != 'plant') || plant.isNotEmpty;
         if (!logs.any((log) => log['id'] == _pendingDelete)) {
           _pendingDelete = null;
         }
@@ -155,6 +206,7 @@ class _JournalViewState extends State<_JournalView> {
           choices: _choices,
           plants: _plants,
           log: log,
+          initialPlant: log == null ? _scopedPlant : null,
         ),
       ),
     );
@@ -166,6 +218,7 @@ class _JournalViewState extends State<_JournalView> {
         );
       });
     } else if (saved == true) {
+      widget.onEntriesChanged?.call();
       _notice(log == null ? 'Catatan ditambahkan.' : 'Perubahan disimpan.');
       await _run(_load);
     }
@@ -175,6 +228,7 @@ class _JournalViewState extends State<_JournalView> {
     await _run(() async {
       await _api.delete(id);
       if (!mounted) return;
+      widget.onEntriesChanged?.call();
       setState(() {
         _logs.removeWhere((item) => item['id'] == id);
         _pendingDelete = null;
@@ -304,20 +358,19 @@ class _JournalViewState extends State<_JournalView> {
                   ],
                 ),
               ),
-              IconButton(
-                tooltip: 'Keluar',
-                onPressed: _busy
-                    ? null
-                    : () => _run(() async {
-                        await widget.account.logout();
-                      }),
-                icon: const Icon(Icons.logout),
-              ),
+              if (widget.plantId == null)
+                IconButton(
+                  tooltip: 'Keluar',
+                  onPressed: _busy || widget.account.busy
+                      ? null
+                      : () => _run(widget.account.logout),
+                  icon: const Icon(Icons.logout),
+                ),
             ],
           ),
           const SizedBox(height: 16),
           FilledButton.icon(
-            onPressed: _busy || _choices.isEmpty ? null : _edit,
+            onPressed: _canCreate ? _edit : null,
             icon: const Icon(Icons.add),
             label: const Text('Tambah catatan'),
           ),
@@ -353,13 +406,14 @@ class _JournalViewState extends State<_JournalView> {
                   : null,
               childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
               children: [
-                _filter('Semua tanaman', _plant, [
-                  for (final plant in _plants)
-                    DropdownMenuItem(
-                      value: plant['id'].toString(),
-                      child: Text(plant['nama_panggilan'] as String),
-                    ),
-                ], (value) => _plant = value),
+                if (widget.plantId == null)
+                  _filter('Semua tanaman', _plant, [
+                    for (final plant in _plants)
+                      DropdownMenuItem(
+                        value: plant['id'].toString(),
+                        child: Text(plant['nama_panggilan'] as String),
+                      ),
+                  ], (value) => _plant = value),
                 _filter(
                   'Semua aktivitas',
                   _activity,
@@ -404,7 +458,7 @@ class _JournalViewState extends State<_JournalView> {
                   ),
                   if (!_filteredResults)
                     TextButton(
-                      onPressed: _busy || _choices.isEmpty ? null : _edit,
+                      onPressed: _canCreate ? _edit : null,
                       child: const Text('Buat catatan pertama'),
                     ),
                 ],

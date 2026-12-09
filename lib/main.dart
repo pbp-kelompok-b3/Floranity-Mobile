@@ -60,21 +60,23 @@ class _MainNavigationPageState extends State<MainNavigationPage> {
 
   static const List<String> _titles = ['Koleksi', 'Jurnal', 'Forum', 'Akun'];
 
-  static const List<Widget> _pages = [
-    KoleksiPage(),
-    JournalPage(),
-    ForumPage(),
-    AkunPage(),
-  ];
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: Text(_titles[_selectedIndex])),
-      body: IndexedStack(index: _selectedIndex, children: _pages),
+      body: IndexedStack(
+        index: _selectedIndex,
+        children: [
+          KoleksiPage(active: _selectedIndex == 0),
+          JournalPage(active: _selectedIndex == 1),
+          const ForumPage(),
+          const AkunPage(),
+        ],
+      ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _selectedIndex,
         onDestinationSelected: (int index) {
+          FocusManager.instance.primaryFocus?.unfocus();
           setState(() {
             _selectedIndex = index;
           });

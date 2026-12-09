@@ -4,6 +4,9 @@ part 'tanaman.g.dart';
 
 const Object _tanamanUnset = Object();
 
+Object? _readJournalCount(Map<dynamic, dynamic> json, String key) =>
+    json['jumlah_log_perawatan'] ?? json[key];
+
 /// Model JSON untuk entitas tanaman koleksi pribadi dari API `/api/v1/koleksi/`.
 @JsonSerializable(fieldRename: FieldRename.snake)
 class Tanaman {
@@ -58,7 +61,7 @@ class Tanaman {
   @JsonKey(defaultValue: '')
   final String catatan;
 
-  @JsonKey(defaultValue: 0)
+  @JsonKey(defaultValue: 0, readValue: _readJournalCount)
   final int jumlahJurnal;
 
   final String? dibuatPada;

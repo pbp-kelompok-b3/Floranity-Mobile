@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
+import 'package:floranity_mobile/akun/services/django_session.dart';
 import 'package:floranity_mobile/koleksi/config/koleksi_config.dart';
 import 'package:floranity_mobile/koleksi/models/katalog_response.dart';
 import 'package:floranity_mobile/koleksi/models/tanaman.dart';
@@ -31,12 +32,14 @@ class KoleksiApiException implements Exception {
 class KoleksiApiClient {
   KoleksiApiClient({
     http.Client? httpClient,
+    this.session,
     this.baseUrlOverride,
     this.tokenProvider,
     this.timeout = KoleksiConfig.requestTimeout,
-  }) : _httpClient = httpClient ?? http.Client(),
-       _ownsClient = httpClient == null;
+  }) : _httpClient = session ?? httpClient ?? http.Client(),
+       _ownsClient = session == null && httpClient == null;
 
+  final DjangoSession? session;
   final http.Client _httpClient;
   final bool _ownsClient;
   final String? baseUrlOverride;
@@ -59,7 +62,7 @@ class KoleksiApiClient {
     if (hasJsonBody) {
       headers['Content-Type'] = 'application/json';
     }
-    if (includeAuth) {
+    if (includeAuth && session == null) {
       final token = (tokenOverride ?? tokenProvider?.call() ?? '').trim();
       if (token.isNotEmpty) {
         headers['Authorization'] = 'Token $token';
@@ -69,6 +72,9 @@ class KoleksiApiClient {
   }
 
   Uri _uri(String path, {Map<String, String>? queryParameters}) {
+    if (session case final shared?) {
+      return shared.endpoint(path, queryParameters: queryParameters);
+    }
     return KoleksiConfig.apiUri(
       path,
       queryParameters: queryParameters,

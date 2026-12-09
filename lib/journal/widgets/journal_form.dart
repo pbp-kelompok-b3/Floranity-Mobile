@@ -24,12 +24,14 @@ class JournalForm extends StatefulWidget {
     required this.choices,
     required this.plants,
     this.log,
+    this.initialPlant,
   });
 
   final JournalApi api;
   final JournalData choices;
   final List<JournalData> plants;
   final JournalData? log;
+  final JournalData? initialPlant;
 
   @override
   State<JournalForm> createState() => _JournalFormState();
@@ -79,6 +81,12 @@ class _JournalFormState extends State<JournalForm> {
     _health = log?['health_status'] as String? ?? 'unknown';
     _plant = log?['plant'] as int?;
     if (!widget.plants.any((plant) => plant['id'] == _plant)) _plant = null;
+    if (widget.initialPlant case final plant?) {
+      _plant = plant['id'] as int;
+      _controllers['plant_name']!.text = plant['nama_panggilan'] as String;
+      _controllers['plant_species']!.text =
+          plant['nama_ilmiah'] as String? ?? '';
+    }
     _occurred = log == null
         ? DateTime.now()
         : DateTime.parse(log['occurred_at'] as String).toLocal();
@@ -318,7 +326,7 @@ class _JournalFormState extends State<JournalForm> {
                                     ),
                                   ),
                               ],
-                              onChanged: _saving
+                              onChanged: _saving || widget.initialPlant != null
                                   ? null
                                   : (id) => setState(() {
                                       _plant = id == _unlinkedPlant ? null : id;

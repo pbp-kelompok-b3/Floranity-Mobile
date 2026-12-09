@@ -27,12 +27,14 @@ class KoleksiPage extends StatefulWidget {
     this.cache,
     this.authState,
     this.provider,
+    this.active = true,
   });
 
   final KoleksiApiClient? apiClient;
   final KoleksiCache? cache;
   final KoleksiAuthState? authState;
   final KoleksiProvider? provider;
+  final bool active;
 
   @override
   State<KoleksiPage> createState() => _KoleksiPageState();
@@ -58,11 +60,13 @@ class _KoleksiPageState extends State<KoleksiPage>
     _tabController.addListener(_handleStateChange);
 
     final account =
-        widget.authState == null &&
-            widget.provider == null &&
-            widget.apiClient == null
-        ? context.read<AccountController?>()
-        : null;
+        widget.authState?.account ??
+        widget.provider?.authState?.account ??
+        (widget.authState == null &&
+                widget.provider == null &&
+                widget.apiClient == null
+            ? context.read<AccountController?>()
+            : null);
     _cache =
         widget.cache ??
         widget.provider?.cache ??
@@ -81,8 +85,7 @@ class _KoleksiPageState extends State<KoleksiPage>
       _apiClient = widget.provider!.apiClient;
     } else {
       _apiClient = KoleksiApiClient(
-        httpClient: account?.api.session,
-        baseUrlOverride: account?.api.session.baseUrl.toString(),
+        session: account?.api.session,
         tokenProvider: () => _authState.token,
       );
       _ownsClient = true;
@@ -283,20 +286,62 @@ class _KoleksiPageState extends State<KoleksiPage>
     }
   }
 
-  void _openJournalModule() {
-    Navigator.of(context).push<void>(
+  Future<Tanaman?> _openJournalModule(Tanaman tanaman) async {
+    var changed = false;
+    await Navigator.of(context).push<void>(
       buildKoleksiRoute(
-        Scaffold(
-          appBar: AppBar(
-            title: const Text('Jurnal Pertumbuhan'),
-            backgroundColor: KoleksiColors.surface,
-            foregroundColor: KoleksiColors.leaf,
-            elevation: 0,
+        _plantSessionPage(
+          Scaffold(
+            appBar: AppBar(
+              title: Text(tanaman.namaPanggilan),
+              backgroundColor: KoleksiColors.surface,
+              foregroundColor: KoleksiColors.leaf,
+              elevation: 0,
+            ),
+            body: JournalPage(
+              account: _authState.account,
+              plantId: tanaman.id,
+              onEntriesChanged: () => changed = true,
+            ),
           ),
-          body: const JournalPage(),
         ),
       ),
     );
+    if (!changed || !mounted || !_authState.isAuthenticated) return null;
+    await _provider.loadKoleksi();
+    if (!mounted || !_authState.isAuthenticated) return null;
+    try {
+      return await _apiClient.fetchTanamanDetail(
+        tanaman.id,
+        token: _authState.token,
+      );
+    } on KoleksiApiException {
+      return null;
+    }
+  }
+
+  Widget _plantSessionPage(Widget page) {
+    final userId = _authState.account?.profile?.userId;
+    if (userId == null) return page;
+    return ListenableBuilder(
+      listenable: _authState,
+      child: page,
+      builder: (context, child) {
+        if (userId == _authState.account?.profile?.userId) return child!;
+        return Scaffold(
+          appBar: AppBar(title: const Text('Koleksi')),
+          body: const Center(child: Text('Silakan masuk kembali.')),
+        );
+      },
+    );
+  }
+
+  @override
+  void didUpdateWidget(covariant KoleksiPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.active && !oldWidget.active && _authState.isAuthenticated) {
+      _provider.loadKoleksi();
+    }
   }
 
   void _openCatalogFromTanaman(Tanaman tanaman) {
@@ -322,14 +367,16 @@ class _KoleksiPageState extends State<KoleksiPage>
   Future<void> _openTanamanDetail(Tanaman tanaman) async {
     await Navigator.of(context).push<bool>(
       buildKoleksiRoute(
-        TanamanDetailScreen(
-          tanaman: tanaman,
-          onEdit: _openEditTanaman,
-          onDelete: _handleDeleteTanaman,
-          onOpenCatalog: tanaman.spesiesId == null
-              ? null
-              : () => _openCatalogFromTanaman(tanaman),
-          onOpenJournal: _openJournalModule,
+        _plantSessionPage(
+          TanamanDetailScreen(
+            tanaman: tanaman,
+            onEdit: _openEditTanaman,
+            onDelete: _handleDeleteTanaman,
+            onOpenCatalog: tanaman.spesiesId == null
+                ? null
+                : () => _openCatalogFromTanaman(tanaman),
+            onOpenJournal: _openJournalModule,
+          ),
         ),
       ),
     );
