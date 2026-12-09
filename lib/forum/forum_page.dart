@@ -68,10 +68,10 @@ class _ForumPageState extends State<ForumPage> {
               backgroundColor: WidgetStatePropertyAll(Color.fromARGB(255, 20, 59, 48))
             ),
             onPressed:() {
-              // if (!loggedIn) {
-              //   showLoginPopup(context);
-              //   return;
-              // }
+              if (!loggedIn) {
+                showLoginPopup(context);
+                return;
+              }
               Navigator.push(
                 context, 
                 MaterialPageRoute(builder: (context) => PostCreation())
