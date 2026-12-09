@@ -289,15 +289,6 @@ class _JournalViewState extends State<_JournalView> {
 
   Widget _content(BuildContext context) {
     final controls = <Widget>[
-      Semantics(
-        header: true,
-        child: const Text('Jurnal tanaman', style: JournalStyle.heading),
-      ),
-      const SizedBox(height: 6),
-      const Text(
-        'Catatan terbaru tampil lebih dulu.',
-        style: TextStyle(color: JournalStyle.muted),
-      ),
       const SizedBox(height: 16),
       FilledButton.icon(
         onPressed: _canCreate ? _edit : null,
