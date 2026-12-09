@@ -278,24 +278,30 @@ class _JournalViewState extends State<_JournalView> {
     data: JournalStyle.theme(context),
     child: DecoratedBox(
       decoration: JournalStyle.background,
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 720),
-          child: Builder(builder: _content),
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        body: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 720),
+            child: Builder(builder: _content),
+          ),
         ),
+        floatingActionButton: widget.active && _canCreate
+            ? FloatingActionButton.extended(
+                heroTag: null,
+                onPressed: _edit,
+                backgroundColor: JournalStyle.leaf,
+                foregroundColor: Colors.white,
+                icon: const Icon(Icons.add),
+                label: const Text('Tambah catatan'),
+              )
+            : null,
       ),
     ),
   );
 
   Widget _content(BuildContext context) {
     final controls = <Widget>[
-      const SizedBox(height: 16),
-      FilledButton.icon(
-        onPressed: _canCreate ? _edit : null,
-        icon: const Icon(Icons.add),
-        label: const Text('Tambah catatan'),
-      ),
-      const SizedBox(height: 14),
       TextField(
         controller: _search,
         enabled: !_busy,
@@ -385,7 +391,7 @@ class _JournalViewState extends State<_JournalView> {
       onRefresh: _refresh,
       child: ListView.builder(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+        padding: const EdgeInsets.fromLTRB(16, 24, 16, 88),
         itemCount: _logs.length + 1,
         itemBuilder: (context, index) {
           if (index == 0) {
