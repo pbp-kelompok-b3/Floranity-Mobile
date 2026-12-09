@@ -5,13 +5,14 @@ import 'package:floranity_mobile/forum/forum_page.dart';
 import 'package:floranity_mobile/journal/widgets/journal_page.dart';
 import 'package:floranity_mobile/koleksi/koleksi_page.dart';
 import 'package:floranity_mobile/main.dart';
+import 'package:floranity_mobile/schedule/schedule_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
   testWidgets(
-    'Onboarding advances through all 3 slides and enters four-tab app on Start your plant Journey',
+    'Onboarding advances through all 3 slides and enters five-tab app on Start your plant Journey',
     (tester) async {
       tester.view.physicalSize = const Size(390, 844);
       tester.view.devicePixelRatio = 1;
@@ -45,7 +46,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(KoleksiPage), findsOneWidget);
-      expect(find.byType(NavigationDestination), findsNWidgets(4));
+      expect(find.byType(NavigationDestination), findsNWidgets(5));
       expect(
         tester.state<NavigatorState>(find.byType(Navigator)).canPop(),
         isFalse,
@@ -54,6 +55,7 @@ void main() {
       for (final (tab, page) in [
         ('Jurnal', JournalPage),
         ('Forum', ForumPage),
+        ('Jadwal', SchedulePage),
         ('Akun', AkunPage),
         ('Koleksi', KoleksiPage),
       ]) {
@@ -79,6 +81,25 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(AkunPage), findsOneWidget);
+    expect(
+      tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
+      3,
+    );
+    expect(
+      tester.state<NavigatorState>(find.byType(Navigator)).canPop(),
+      isFalse,
+    );
+  });
+  testWidgets('Schedule sign-in selects the existing Akun tab', (tester) async {
+    await tester.pumpWidget(const MyApp());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Start your plant Journey'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Jadwal'));
+    await tester.pumpAndSettle();
+    expect(find.text('Masuk untuk melihat jadwal penyiraman.'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, 'Masuk'));
+    await tester.pumpAndSettle();
     expect(
       tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
       3,
