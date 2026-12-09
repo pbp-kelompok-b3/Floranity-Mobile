@@ -1,8 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:floranity_mobile/akun/akun_page.dart';
+import 'package:floranity_mobile/forum/forum_page.dart';
+import 'package:floranity_mobile/journal/widgets/journal_page.dart';
+import 'package:floranity_mobile/koleksi/koleksi_page.dart';
 import 'package:floranity_mobile/main.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  setUp(() => SharedPreferences.setMockInitialValues({}));
+
   testWidgets(
     'Onboarding advances through all 3 slides and enters four-tab app on Start your plant Journey',
     (tester) async {
@@ -37,7 +44,7 @@ void main() {
       await tester.tap(find.text('Start your plant Journey'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Halaman Koleksi & Katalog Tanaman'), findsOneWidget);
+      expect(find.byType(KoleksiPage), findsOneWidget);
       expect(find.byType(NavigationDestination), findsNWidgets(4));
       expect(
         tester.state<NavigatorState>(find.byType(Navigator)).canPop(),
@@ -45,14 +52,14 @@ void main() {
       );
 
       for (final (tab, page) in [
-        ('Jurnal', 'Halaman Jadwal & Log Perawatan'),
-        ('Forum', 'Halaman Forum & Observasi Komunitas'),
-        ('Akun', 'Halaman Autentikasi & Profil'),
-        ('Koleksi', 'Halaman Koleksi & Katalog Tanaman'),
+        ('Jurnal', JournalPage),
+        ('Forum', ForumPage),
+        ('Akun', AkunPage),
+        ('Koleksi', KoleksiPage),
       ]) {
         await tester.tap(find.text(tab));
         await tester.pumpAndSettle();
-        expect(find.text(page), findsOneWidget);
+        expect(find.byType(page), findsOneWidget);
       }
     },
   );
@@ -72,7 +79,7 @@ void main() {
       await tester.tap(find.text('Sign in'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Halaman Autentikasi & Profil'), findsOneWidget);
+      expect(find.text('Kembali ke ruang tumbuhmu.'), findsOneWidget);
       expect(
         tester.state<NavigatorState>(find.byType(Navigator)).canPop(),
         isFalse,
