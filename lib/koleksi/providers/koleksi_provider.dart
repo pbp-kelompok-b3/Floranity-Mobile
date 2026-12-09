@@ -1,10 +1,11 @@
 import 'package:flutter/foundation.dart';
+import 'package:floranity_mobile/akun/account_controller.dart';
 import 'package:floranity_mobile/koleksi/models/katalog_response.dart';
 import 'package:floranity_mobile/koleksi/models/spesies.dart';
 import 'package:floranity_mobile/koleksi/models/tanaman.dart';
-import 'package:floranity_mobile/koleksi/providers/koleksi_auth_state.dart';
 import 'package:floranity_mobile/koleksi/services/koleksi_api_client.dart';
 import 'package:floranity_mobile/koleksi/services/koleksi_cache.dart';
+import 'package:floranity_mobile/koleksi/widgets/koleksi_ui_helpers.dart';
 
 /// Status pemuatan data dari API untuk koleksi pribadi dan katalog spesies.
 enum KoleksiLoadStatus { idle, loading, success, error }
@@ -12,11 +13,11 @@ enum KoleksiLoadStatus { idle, loading, success, error }
 /// State management (`ChangeNotifier`) untuk koleksi pribadi dan katalog spesies,
 /// lengkap dengan fallback cache offline dan optimistic CRUD dengan rollback.
 class KoleksiProvider extends ChangeNotifier {
-  KoleksiProvider({required this.apiClient, this.cache, this.authState});
+  KoleksiProvider({required this.apiClient, this.cache, this.account});
 
   final KoleksiApiClient apiClient;
   final KoleksiCache? cache;
-  final KoleksiAuthState? authState;
+  final AccountController? account;
 
   List<Tanaman> _koleksi = const <Tanaman>[];
   KoleksiLoadStatus _koleksiStatus = KoleksiLoadStatus.idle;
@@ -85,9 +86,15 @@ class KoleksiProvider extends ChangeNotifier {
           ),
         );
       case 'lama':
-        filtered.sort(
-          (a, b) => (a.tanggalMulai ?? '').compareTo(b.tanggalMulai ?? ''),
-        );
+        filtered.sort((a, b) {
+          final aDate = (a.tanggalMulai ?? '').trim();
+          final bDate = (b.tanggalMulai ?? '').trim();
+          if (aDate.isEmpty && bDate.isEmpty) return a.id.compareTo(b.id);
+          if (aDate.isEmpty) return 1;
+          if (bDate.isEmpty) return -1;
+          final cmp = aDate.compareTo(bDate);
+          return cmp != 0 ? cmp : a.id.compareTo(b.id);
+        });
       default:
         filtered.sort((a, b) => b.id.compareTo(a.id));
     }
@@ -100,6 +107,15 @@ class KoleksiProvider extends ChangeNotifier {
     }
   }
 
+  void _handleUnauthorized(String message) {
+    clearKoleksiState();
+    _koleksiError = message;
+    if (account != null && account!.profile != null) {
+      account!.clearSession(message);
+    }
+    notifyListeners();
+  }
+
   /// Memuat daftar koleksi pribadi dari API dengan fallback cache saat gagal.
   Future<void> loadKoleksi({String? query, String? urut}) async {
     if (query != null) {
@@ -109,7 +125,7 @@ class KoleksiProvider extends ChangeNotifier {
       _koleksiSort = urut;
     }
 
-    if (authState != null && !authState!.isAuthenticated) {
+    if (account != null && account!.profile == null) {
       _koleksi = const <Tanaman>[];
       _koleksiStatus = KoleksiLoadStatus.idle;
       _koleksiError = null;
@@ -127,7 +143,6 @@ class KoleksiProvider extends ChangeNotifier {
       final items = await apiClient.fetchKoleksi(
         query: _koleksiQuery,
         urut: _koleksiSort,
-        token: authState?.token,
       );
       if (requestId != _koleksiRequestId) return;
 
@@ -141,12 +156,7 @@ class KoleksiProvider extends ChangeNotifier {
       if (requestId != _koleksiRequestId) return;
 
       if (error.isUnauthorized) {
-        _koleksi = const <Tanaman>[];
-        _koleksiStatus = KoleksiLoadStatus.idle;
-        _koleksiFromCache = false;
-        _koleksiError = error.message;
-        await authState?.handleUnauthorized(error.message);
-        notifyListeners();
+        _handleUnauthorized(error.message);
         return;
       }
 
@@ -192,10 +202,7 @@ class KoleksiProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
-      final created = await apiClient.createTanaman(
-        draft,
-        token: authState?.token,
-      );
+      final created = await apiClient.createTanaman(draft);
       if (revision != _sessionRevision) return null;
       final updatedList = List<Tanaman>.from(_koleksi);
       final idx = updatedList.indexWhere((item) => item.id == tempId);
@@ -211,13 +218,12 @@ class KoleksiProvider extends ChangeNotifier {
       return created;
     } on KoleksiApiException catch (error) {
       if (revision != _sessionRevision) return null;
+      if (error.isUnauthorized) {
+        _handleUnauthorized(error.message);
+        return null;
+      }
       _koleksi = previous;
       _koleksiError = error.message;
-      if (error.isUnauthorized) {
-        _koleksi = const <Tanaman>[];
-        _koleksiStatus = KoleksiLoadStatus.idle;
-        await authState?.handleUnauthorized(error.message);
-      }
       notifyListeners();
       return null;
     } catch (_) {
@@ -254,12 +260,7 @@ class KoleksiProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
-      final saved = await apiClient.updateTanaman(
-        id,
-        draft,
-        partial: partial,
-        token: authState?.token,
-      );
+      final saved = await apiClient.updateTanaman(id, draft, partial: partial);
       if (revision != _sessionRevision) return null;
       final finalList = List<Tanaman>.from(_koleksi);
       final finalIndex = finalList.indexWhere((item) => item.id == id);
@@ -275,13 +276,12 @@ class KoleksiProvider extends ChangeNotifier {
       return saved;
     } on KoleksiApiException catch (error) {
       if (revision != _sessionRevision) return null;
+      if (error.isUnauthorized) {
+        _handleUnauthorized(error.message);
+        return null;
+      }
       _koleksi = previous;
       _koleksiError = error.message;
-      if (error.isUnauthorized) {
-        _koleksi = const <Tanaman>[];
-        _koleksiStatus = KoleksiLoadStatus.idle;
-        await authState?.handleUnauthorized(error.message);
-      }
       notifyListeners();
       return null;
     } catch (_) {
@@ -302,7 +302,7 @@ class KoleksiProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
-      await apiClient.deleteTanaman(id, token: authState?.token);
+      await apiClient.deleteTanaman(id);
       if (revision != _sessionRevision) return false;
       _koleksiFromCache = false;
       await _syncKoleksiCacheIfDefault();
@@ -310,13 +310,12 @@ class KoleksiProvider extends ChangeNotifier {
       return true;
     } on KoleksiApiException catch (error) {
       if (revision != _sessionRevision) return false;
+      if (error.isUnauthorized) {
+        _handleUnauthorized(error.message);
+        return false;
+      }
       _koleksi = previous;
       _koleksiError = error.message;
-      if (error.isUnauthorized) {
-        _koleksi = const <Tanaman>[];
-        _koleksiStatus = KoleksiLoadStatus.idle;
-        await authState?.handleUnauthorized(error.message);
-      }
       notifyListeners();
       return false;
     } catch (_) {
@@ -392,15 +391,29 @@ class KoleksiProvider extends ChangeNotifier {
     final cached = await cache?.loadKatalog();
     if (cached != null && cached.results.isNotEmpty) {
       final q = _katalogQuery.trim().toLowerCase();
-      _katalog = q.isEmpty
-          ? List<Spesies>.from(cached.results)
-          : cached.results
-                .where(
-                  (s) =>
-                      s.namaUmum.toLowerCase().contains(q) ||
-                      s.namaIlmiah.toLowerCase().contains(q),
-                )
-                .toList();
+      final airAllowed = _katalogAir.isEmpty
+          ? null
+          : (koleksiAirLabels[_katalogAir] ?? const <String>{});
+      final cahayaAllowed = _katalogCahaya.isEmpty
+          ? null
+          : (koleksiCahayaLabels[_katalogCahaya] ?? const <String>{});
+
+      _katalog = cached.results.where((s) {
+        if (q.isNotEmpty &&
+            !s.namaUmum.toLowerCase().contains(q) &&
+            !s.namaIlmiah.toLowerCase().contains(q)) {
+          return false;
+        }
+        if (airAllowed != null &&
+            !airAllowed.contains(s.penyiraman.toLowerCase())) {
+          return false;
+        }
+        if (cahayaAllowed != null &&
+            !cahayaAllowed.contains(s.cahaya.toLowerCase())) {
+          return false;
+        }
+        return true;
+      }).toList();
       _katalogHasNext = false;
       _katalogApiError = false;
       _katalogFromCache = true;
