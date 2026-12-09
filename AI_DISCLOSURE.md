@@ -9,7 +9,7 @@ Dokumen ini menjelaskan secara transparan penggunaan alat bantu kecerdasan buata
 | Alat AI | Pengguna / Modul | Tujuan Penggunaan |
 | :--- | :--- | :--- |
 | **Antigravity (Google DeepMind)** | Rama Sanjaya (`koleksi` — Koleksi & Katalog Tanaman) | Perancangan struktur modul Flutter, bantuan implementasi endpoint DRF (`TokenAuthentication`, CORS, validasi, *query optimization*), pembuatan komponen UI & form multi-langkah, generasi kode model `@JsonSerializable`, penulisan *unit/widget test*, audit redundansi kode, dan *debugging* error integrasi. |
-|  | Syabil Wafi Ahdi (`journal` — Jadwal & Log Perawatan) |  |
+| **ChatGPT (Codex, OpenAI)** | Syabil Wafi Ahdi (`journal` — Jadwal & Log Perawatan) | Membantu implementasi antarmuka Flutter dan migrasi endpoint Jadwal ke Django REST Framework (DRF), termasuk peninjauan izin akses. AI juga digunakan untuk membantu integrasi sesi Django berbasis cookie dan CSRF antar modul, pemisahan tampilan Beranda untuk tamu dan pengguna yang sudah masuk, peninjauan konsistensi UI/UX, serta diagnosis kegagalan widget test pada sinkronisasi jadwal, registrasi, dan navigasi dari Beranda. |
 |  | Aksara Putra Fachruddin (`forum` — Forum & Observasi) |  |
 |  | Fatih Naufal Habibilah (`akun` — Autentikasi & Profil) |  |
 
@@ -35,6 +35,7 @@ AI mempercepat penulisan *boilerplate* dan eksplorasi solusi, tetapi tetap memil
 | 1 | **Duplikasi Model & Redundansi Transisi** | Saat berpindah dari data preview (Tahap 1–2) ke API asli (Tahap 3), AI mempertahankan model ganda (`TanamanItem`/`SpesiesItem` bersamaan dengan model `@JsonSerializable` `Tanaman`/`Spesies`) serta cabang `usePreviewData` dan helper UI yang berulang di beberapa file. | Dilakukan audit kode menyeluruh secara manual, mengekstrak helper bersama (`koleksi_ui_helpers.dart`), lalu menyatukan seluruh widget dan pengujian ke satu sumber kebenaran (`Tanaman` & `Spesies`) hingga memangkas lebih dari 200 baris kode redundan. |
 | 2 | **Layout Overflow pada Layar HP Sempit** | Kontrol paginasi pada `KatalogTab` awalnya disusun menggunakan `Row` horizontal yang mengalami *RenderFlex overflow* sebesar 178 px pada lebar layar `420px`. | Terdeteksi melalui *widget test* ukuran viewport seluler, lalu diperbaiki dengan mengganti `Row` menjadi `Wrap` yang responsif. |
 | 3 | **Keterbatasan Eksekusi Jaringan & Lingkungan Lokal** | Agen AI tidak dapat menjalankan unduhan paket (`pub.dev`), `git push`, atau verifikasi visual interaktif secara penuh di lingkungan sandbox lokal. | Seluruh manajemen dependency (`flutter pub get`), sinkronisasi Git (`fetch`, `merge`, `push`, PR), inspeksi visual desain di Chrome, serta verifikasi alur end-to-end dengan backend Django dilakukan dan divalidasi langsung oleh pengembang. |
+| 4 | **Hasil implementasi awal perlu diperiksa terhadap perilaku yang diharapkan** | Pada pengujian sinkronisasi Jadwal, aksi sync:Jakarta diharapkan tercatat setelah pengguna memasukkan kota dan memulai sinkronisasi. Hasil aktual menunjukkan daftar aksi kosong ([]). | |  Memberikan keluaran kegagalan pengujian kepada AI sebagai dasar diagnosis dan meminta revisi yang berfokus pada alur validasi kota serta pemanggilan sinkronisasi. |
 
 ---
 
@@ -44,3 +45,5 @@ Seluruh kode yang dihasilkan dengan bantuan AI telah dibaca, dipahami, dimodifik
 - **Backend Django (`Floranity`):** semua automated test (`python manage.py test`) lulus dan terdeploy di PWS.
 - **Mobile Flutter (`Floranity-Mobile` — modul `koleksi`):** `dart analyze` menghasilkan `No issues found!` dan semua *unit/widget test* (`flutter test`) lulus seluruhnya.
 - Pengembang bertanggung jawab penuh atas arsitektur, kualitas, keamanan (tidak ada *secret*/API key yang di-commit ke repositori), serta pemahaman penuh terhadap kode saat sesi demo dan *live coding*.
+- Status kelulusan seluruh pengujian untuk Journal, Jadwal, dan Beranda perlu diisi berdasarkan hasil CI atau pengujian lokal pada commit yang dikumpulkan.
+- Pengembang bertanggung jawab atas peninjauan perubahan, keputusan integrasi, dan verifikasi hasil akhir sebelum pengumpulan.
