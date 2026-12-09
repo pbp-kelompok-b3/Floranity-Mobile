@@ -135,16 +135,39 @@ class ScheduleApi {
     }
   }
 
-  Future<String> synchronize(String city) async {
+  Future<String> synchronize(
+    String city, {
+    double? latitude,
+    double? longitude,
+  }) async {
     final value = city.trim();
-    if (value.isEmpty ||
+    final coordinates = latitude != null && longitude != null;
+    if ((latitude == null) != (longitude == null) ||
+        (coordinates &&
+            (!latitude.isFinite ||
+                !longitude.isFinite ||
+                latitude < -90 ||
+                latitude > 90 ||
+                longitude < -180 ||
+                longitude > 180))) {
+      throw const ScheduleException('Koordinat lokasi tidak valid.');
+    }
+    if ((!coordinates && value.isEmpty) ||
         value.length > 100 ||
         value.runes.any((r) => r < 32 || r == 127)) {
       throw const ScheduleException(
         'Masukkan nama kota yang valid (maks. 100 karakter).',
       );
     }
-    final data = await _request('POST', 'synchronize/', body: {'city': value});
+    final data = await _request(
+      'POST',
+      'synchronize/',
+      body: {
+        'city': value,
+        if (coordinates) 'latitude': latitude,
+        if (coordinates) 'longitude': longitude,
+      },
+    );
     return '${data['schedule_count']} jadwal disinkronkan. ${data['weather_message']}';
   }
 

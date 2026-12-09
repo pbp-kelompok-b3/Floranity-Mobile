@@ -11,6 +11,9 @@ import 'package:floranity_mobile/schedule/schedule_page.dart';
 import 'package:floranity_mobile/akun/account_controller.dart';
 import 'package:floranity_mobile/akun/services/account_api.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:floranity_mobile/schedule/schedule_location.dart';
+import 'package:floranity_mobile/schedule/widgets/schedule_calendar.dart';
 
 import '../koleksi/koleksi_test_fixtures.dart' show mockProfileJson;
 
@@ -66,8 +69,14 @@ class FakeApi extends ScheduleApi {
   }
 
   @override
-  Future<String> synchronize(String city) async {
-    actions.add('sync:$city');
+  Future<String> synchronize(
+    String city, {
+    double? latitude,
+    double? longitude,
+  }) async {
+    actions.add(
+      latitude == null ? 'sync:$city' : 'location:$latitude,$longitude',
+    );
     return 'Jadwal disinkronkan.';
   }
 
@@ -95,6 +104,17 @@ class FakeApi extends ScheduleApi {
   }
 }
 
+class FakeLocation extends ScheduleLocation {
+  bool denied = false;
+  final requests = <bool>[];
+  @override
+  Future<ScheduleCoordinates> current({bool requestPermission = false}) async {
+    requests.add(requestPermission);
+    if (denied) throw const ScheduleException('Izin lokasi ditolak.');
+    return (latitude: -6.4, longitude: 106.8);
+  }
+}
+
 Future<void> pump(
   WidgetTester tester,
   FakeApi api, {
@@ -114,6 +134,8 @@ Future<void> pump(
     ),
   );
   await tester.pumpAndSettle();
+  // Most tests exercise filters/actions; the actual page starts with them collapsed.
+  await tap(tester, 'Filter dan tindakan');
 }
 
 Future<void> tap(WidgetTester tester, String label) async {
@@ -124,6 +146,7 @@ Future<void> tap(WidgetTester tester, String label) async {
 }
 
 void main() {
+  setUp(() => SharedPreferences.setMockInitialValues({}));
   testWidgets(
     'shared session loads schedule and logout clears private entries',
     (tester) async {
@@ -272,6 +295,140 @@ void main() {
     service.session.clear();
     await expectLater(service.load(), throwsA(isA<ScheduleException>()));
   });
+  test(
+    'coordinate synchronization sends numeric coordinates without a city',
+    () async {
+      final service = api((request) async {
+        if (request.url.path.endsWith('csrf/')) {
+          return json({'csrfToken': 'token'});
+        }
+        expect(jsonDecode(request.body), {
+          'city': '',
+          'latitude': -6.4,
+          'longitude': 106.8,
+        });
+        return json({'schedule_count': 2, 'weather_message': 'Lokasi saya'});
+      });
+      await service.synchronize('', latitude: -6.4, longitude: 106.8);
+    },
+  );
+  test('invalid and incomplete coordinates never reach the server', () async {
+    final service = api((_) async => throw StateError('Unexpected request'));
+    for (final pair in [(91.0, 0.0), (0.0, 181.0), (double.nan, 0.0)]) {
+      await expectLater(
+        service.synchronize('', latitude: pair.$1, longitude: pair.$2),
+        throwsA(isA<ScheduleException>()),
+      );
+    }
+    await expectLater(
+      service.synchronize('Depok', latitude: -6.4),
+      throwsA(isA<ScheduleException>()),
+    );
+  });
+  testWidgets('location opt-in syncs immediately and can be disabled', (
+    tester,
+  ) async {
+    final service = FakeApi();
+    final location = FakeLocation();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ScheduleView(
+            api: service,
+            location: location,
+            now: () => DateTime(2026, 12, 9),
+            preferenceKey: 'test.auto',
+            onOpenCollection: () {},
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(location.requests, isEmpty);
+    await tester.ensureVisible(find.byType(SwitchListTile));
+    await tester.tap(find.byType(SwitchListTile));
+    await tester.pumpAndSettle();
+    expect(location.requests, [true]);
+    expect(service.actions, ['location:-6.4,106.8']);
+    expect(
+      (await SharedPreferences.getInstance()).getBool('test.auto'),
+      isTrue,
+    );
+    await tester.tap(find.byType(SwitchListTile));
+    await tester.pumpAndSettle();
+    expect(
+      (await SharedPreferences.getInstance()).getBool('test.auto'),
+      isFalse,
+    );
+  });
+  testWidgets('denied location keeps manual sync available', (tester) async {
+    final service = FakeApi();
+    final location = FakeLocation()..denied = true;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ScheduleView(
+            api: service,
+            location: location,
+            now: () => DateTime(2026, 12, 9),
+            onOpenCollection: () {},
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byType(SwitchListTile));
+    await tester.tap(find.byType(SwitchListTile));
+    await tester.pumpAndSettle();
+    expect(find.text('Izin lokasi ditolak.'), findsOneWidget);
+    expect(
+      tester.widget<SwitchListTile>(find.byType(SwitchListTile)).value,
+      isFalse,
+    );
+    expect(service.actions, isEmpty);
+    await tap(tester, 'Gunakan kota manual');
+    expect(find.text('Sinkronkan jadwal'), findsOneWidget);
+  });
+  testWidgets(
+    'saved opt-in auto syncs without prompting and respects cooldown',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({'test.auto': true});
+      final service = FakeApi();
+      final location = FakeLocation();
+      var now = DateTime(2026, 12, 9);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: ScheduleView(
+              api: service,
+              location: location,
+              now: () => now,
+              preferenceKey: 'test.auto',
+              onOpenCollection: () {},
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(location.requests, [false]);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      expect(location.requests, [false]);
+      now = now.add(const Duration(minutes: 16));
+      await tester.pump(const Duration(minutes: 1));
+      await tester.pumpAndSettle();
+      expect(location.requests, [false, false]);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      now = now.add(const Duration(minutes: 20));
+      await tester.pump(const Duration(minutes: 1));
+      await tester.pumpAndSettle();
+      expect(location.requests, [false, false]);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      expect(location.requests, [false, false, false]);
+    },
+  );
   testWidgets('loads only when active and refreshes on return', (tester) async {
     final service = FakeApi();
     await pump(tester, service, active: false);
@@ -303,7 +460,10 @@ void main() {
   testWidgets('archive can be undone', (tester) async {
     final service = FakeApi();
     await pump(tester, service);
-    await tap(tester, 'Pilih semua yang terlihat');
+    final select = find.textContaining('Pilih semua yang terlihat');
+    await tester.ensureVisible(select);
+    await tester.tap(select);
+    await tester.pumpAndSettle();
     await tap(tester, 'Arsipkan');
     expect(service.actions, ['dismiss']);
     await tap(tester, 'Urungkan');
@@ -314,6 +474,7 @@ void main() {
   ) async {
     final service = FakeApi();
     await pump(tester, service);
+    await tap(tester, 'Gunakan kota manual');
     await tap(tester, 'Sinkronkan jadwal');
     expect(find.text('Masukkan kota terlebih dahulu.'), findsOneWidget);
     expect(service.actions, isEmpty);
@@ -357,19 +518,17 @@ void main() {
     expect(find.text('Pulihkan jadwal'), findsNothing);
     expect(find.text('Aktif dan selesai'), findsOneWidget);
   });
-  testWidgets('range requests are not duplicated while busy', (tester) async {
+  testWidgets('calendar selection is disabled while loading', (tester) async {
     final service = FakeApi();
     await pump(tester, service);
     service.pending = Completer<void>();
-    await tester.ensureVisible(find.text('3 hari'));
-    await tester.tap(find.text('3 hari'));
+    tester.state<RefreshIndicatorState>(find.byType(RefreshIndicator)).show();
     await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
     expect(service.loads, 2);
     expect(
-      tester
-          .widget<ChoiceChip>(find.widgetWithText(ChoiceChip, '7 hari'))
-          .onSelected,
-      isNull,
+      tester.widget<ScheduleCalendar>(find.byType(ScheduleCalendar)).enabled,
+      isFalse,
     );
     service.pending!.complete();
     await tester.pumpAndSettle();

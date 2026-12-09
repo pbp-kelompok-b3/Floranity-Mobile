@@ -1,9 +1,14 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../akun/account_controller.dart';
 import '../journal/theme/journal_style.dart';
 import 'schedule_api.dart';
+import 'schedule_location.dart';
+import 'widgets/schedule_calendar.dart';
 
 class SchedulePage extends StatelessWidget {
   const SchedulePage({
@@ -45,6 +50,7 @@ class SchedulePage extends StatelessWidget {
       api: ScheduleApi(session),
       active: active,
       onOpenCollection: onOpenCollection,
+      preferenceKey: 'schedule.autoLocation.${account.profile!.userId}',
     );
   }
 }
@@ -57,27 +63,37 @@ class ScheduleView extends StatefulWidget {
     this.active = true,
     required this.onOpenCollection,
     this.now,
+    this.location,
+    this.preferenceKey,
   });
   final ScheduleApi api;
   final bool active;
   final VoidCallback onOpenCollection;
   final DateTime Function()? now;
+  final ScheduleLocation? location;
+  final String? preferenceKey;
   @override
   State<ScheduleView> createState() => _ScheduleViewState();
 }
 
-class _ScheduleViewState extends State<ScheduleView> {
+class _ScheduleViewState extends State<ScheduleView>
+    with WidgetsBindingObserver {
   final _city = TextEditingController();
   final _search = TextEditingController();
   final _form = GlobalKey<FormState>();
   final _selected = <int>{};
   List<ScheduleEntry> _entries = [];
-  int _days = 7;
+  late DateTime _selectedDay = scheduleDay(_today);
+  late final Future<void> _ready;
+  bool _autoSync = false;
+  DateTime? _lastAutoSync;
+  Timer? _autoTimer;
+  bool _foreground = true;
   String _status = 'active';
   String? _error, _notice;
   bool _busy = false, _pendingRefresh = false;
   DateTime get _today => (widget.now ?? DateTime.now)();
-  List<ScheduleEntry> get _visible => _entries
+  List<ScheduleEntry> get _filtered => _entries
       .where(
         (e) =>
             (_status == 'all' ||
@@ -89,11 +105,47 @@ class _ScheduleViewState extends State<ScheduleView> {
             ),
       )
       .toList();
+  List<ScheduleEntry> get _visible => _filtered
+      .where((entry) => DateUtils.isSameDay(entry.date, _selectedDay))
+      .toList();
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _ready = _restorePreference();
+    _autoTimer = Timer.periodic(const Duration(minutes: 1), (_) {
+      if (widget.active && _foreground && _autoSync && !_busy && _autoSyncDue) {
+        _refresh();
+      }
+    });
     if (widget.active) _refresh();
+  }
+
+  Future<void> _restorePreference() async {
+    if (widget.preferenceKey == null) return;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (mounted) {
+        setState(
+          () => _autoSync = prefs.getBool(widget.preferenceKey!) ?? false,
+        );
+      }
+    } catch (_) {
+      /* Manual sync remains available when preferences cannot load. */
+    }
+  }
+
+  Future<void> _savePreference(bool value) async {
+    if (widget.preferenceKey == null) return;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(widget.preferenceKey!, value);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _foreground = state == AppLifecycleState.resumed;
+    if (state == AppLifecycleState.resumed && widget.active) _refresh();
   }
 
   @override
@@ -106,24 +158,32 @@ class _ScheduleViewState extends State<ScheduleView> {
   void dispose() {
     _city.dispose();
     _search.dispose();
+    WidgetsBinding.instance.removeObserver(this);
+    _autoTimer?.cancel();
     super.dispose();
   }
 
   Future<void> _load() async {
-    final entries = await widget.api.load(days: _days);
+    final entries = await widget.api.load();
     if (mounted) {
       setState(() {
         _entries = entries;
         _selected.clear();
+        final start = scheduleDay(_today);
+        final end = DateTime(start.year, start.month, start.day + 6);
+        if (_selectedDay.isBefore(start) || _selectedDay.isAfter(end)) {
+          _selectedDay = start;
+        }
       });
     }
   }
 
   Future<void> _run(Future<void> Function() action) async {
-    if (_busy) return;
+    if (!mounted || _busy) return;
     setState(() {
       _busy = true;
       _error = null;
+      _notice = null;
     });
     try {
       await action();
@@ -141,17 +201,64 @@ class _ScheduleViewState extends State<ScheduleView> {
   }
 
   Future<void> _refresh() async {
+    await _ready;
+    if (!mounted || !widget.active || !_foreground) return;
     if (_busy) {
       _pendingRefresh = true;
       return;
     }
-    await _run(_load);
+    await _run(() async {
+      if (_autoSync && _autoSyncDue) {
+        try {
+          await _syncLocation();
+        } catch (error) {
+          if (mounted) setState(() => _error = scheduleError(error));
+        }
+      }
+      if (mounted && widget.active) await _load();
+    });
+  }
+
+  bool get _autoSyncDue =>
+      _lastAutoSync == null ||
+      _today.difference(_lastAutoSync!) >= const Duration(minutes: 15);
+
+  Future<bool> _syncLocation({bool requestPermission = false}) async {
+    _lastAutoSync = _today;
+    final coordinates = await (widget.location ?? ScheduleLocation()).current(
+      requestPermission: requestPermission,
+    );
+    if (!mounted || !widget.active) return false;
+    final message = await widget.api.synchronize(
+      '',
+      latitude: coordinates.latitude,
+      longitude: coordinates.longitude,
+    );
+    if (!mounted) return false;
+    setState(() {
+      _notice = message;
+      _lastAutoSync = _today;
+    });
+    return true;
+  }
+
+  Future<void> _setAutoSync(bool enabled) async {
+    await _run(() async {
+      if (enabled && !await _syncLocation(requestPermission: true)) return;
+      await _savePreference(enabled);
+      if (!mounted) return;
+      setState(() => _autoSync = enabled);
+      if (enabled) await _load();
+    });
   }
 
   Future<void> _synchronize() async {
     if (!(_form.currentState?.validate() ?? false)) return;
     FocusManager.instance.primaryFocus?.unfocus();
     await _run(() async {
+      await _savePreference(false);
+      if (!mounted) return;
+      setState(() => _autoSync = false);
       final message = await widget.api.synchronize(_city.text);
       if (!mounted) return;
       setState(() => _notice = message);
@@ -160,7 +267,7 @@ class _ScheduleViewState extends State<ScheduleView> {
   }
 
   Future<void> _apply(String action, List<int> ids) async {
-    if (_busy || ids.isEmpty) return;
+    if (!mounted || _busy || ids.isEmpty) return;
     if (action == 'complete') {
       final confirmed = await showDialog<bool>(
         context: context,
@@ -248,8 +355,9 @@ class _ScheduleViewState extends State<ScheduleView> {
     final chosen = visible.where((e) => _selected.contains(e.id)).toList();
     final planned = chosen
         .where((e) => e.status == ScheduleStatus.planned)
+        .map((e) => e.id)
         .toList();
-    final due = planned
+    final due = chosen
         .where((e) => e.canComplete(_today))
         .map((e) => e.id)
         .toList();
@@ -269,7 +377,7 @@ class _ScheduleViewState extends State<ScheduleView> {
             children: [
               Center(
                 child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 900),
+                  constraints: const BoxConstraints(maxWidth: 720),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -279,52 +387,21 @@ class _ScheduleViewState extends State<ScheduleView> {
                       ),
                       const SizedBox(height: 8),
                       const Text(
-                        'Rencana perawatan koleksimu, sesuai kebutuhan tanaman dan prakiraan cuaca lokal.',
+                        'Sedikit perhatian, setiap hari.',
+                        style: TextStyle(color: JournalStyle.muted),
                       ),
                       const SizedBox(height: 24),
                       _panel(
-                        Form(
-                          key: _form,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              const Text(
-                                'Sesuaikan dengan cuaca',
-                                style: TextStyle(
-                                  fontSize: 20,
-                                  fontWeight: FontWeight.w600,
-                                  color: JournalStyle.leaf,
-                                ),
-                              ),
-                              const SizedBox(height: 8),
-                              const Text(
-                                'Masukkan kota lalu sinkronkan jadwal 7 hari. Jika cuaca tidak tersedia, jadwal mengikuti kebutuhan air tanaman.',
-                              ),
-                              const SizedBox(height: 16),
-                              TextFormField(
-                                controller: _city,
-                                enabled: !_busy,
-                                maxLength: 100,
-                                decoration: const InputDecoration(
-                                  labelText: 'Kota',
-                                  hintText: 'Contoh: Jakarta',
-                                ),
-                                textInputAction: TextInputAction.done,
-                                onFieldSubmitted: (_) => _synchronize(),
-                                validator: (value) =>
-                                    (value?.trim().isEmpty ?? true)
-                                    ? 'Masukkan kota terlebih dahulu.'
-                                    : null,
-                              ),
-                              FilledButton.icon(
-                                onPressed: _busy ? null : _synchronize,
-                                icon: const Icon(Icons.sync),
-                                label: const Text('Sinkronkan jadwal'),
-                              ),
-                            ],
-                          ),
+                        ScheduleCalendar(
+                          today: _today,
+                          selected: _selectedDay,
+                          entries: _filtered,
+                          enabled: !_busy,
+                          onSelected: (date) =>
+                              _filter(() => _selectedDay = date),
                         ),
                       ),
+                      _weatherPanel(),
                       if (_busy)
                         const Padding(
                           padding: EdgeInsets.only(bottom: 16),
@@ -334,123 +411,79 @@ class _ScheduleViewState extends State<ScheduleView> {
                         ),
                       if (_notice != null) _message(_notice!),
                       if (_error != null) _message(_error!, error: true),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: ScheduleStatus.values
-                            .map(
-                              (status) => Chip(
-                                label: Text(
-                                  '${_entries.where((e) => e.status == status).length} ${status.label.toLowerCase()}',
-                                ),
+                      _panel(
+                        ExpansionTile(
+                          tilePadding: EdgeInsets.zero,
+                          title: const Text('Filter dan tindakan'),
+                          children: [
+                            TextField(
+                              controller: _search,
+                              enabled: !_busy,
+                              maxLength: 80,
+                              decoration: const InputDecoration(
+                                labelText: 'Cari tanaman',
+                                hintText: 'Nama atau spesies',
+                                prefixIcon: Icon(Icons.search),
                               ),
-                            )
-                            .toList(),
-                      ),
-                      const SizedBox(height: 16),
-                      const Text(
-                        'Agenda mendatang',
-                        style: TextStyle(
-                          fontSize: 22,
-                          color: JournalStyle.leaf,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      TextField(
-                        controller: _search,
-                        enabled: !_busy,
-                        maxLength: 80,
-                        decoration: const InputDecoration(
-                          labelText: 'Cari tanaman',
-                          hintText: 'Nama atau spesies',
-                          prefixIcon: Icon(Icons.search),
-                        ),
-                        onChanged: (_) => _filter(() {}),
-                      ),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: [
-                          for (final days in [1, 3, 7])
-                            ChoiceChip(
-                              label: Text(
-                                days == 1 ? 'Hari ini' : '$days hari',
-                              ),
-                              selected: _days == days,
-                              onSelected: _busy
-                                  ? null
-                                  : (_) {
-                                      _filter(() => _days = days);
-                                      _refresh();
-                                    },
+                              onChanged: (_) => _filter(() {}),
                             ),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-                      DropdownButtonFormField<String>(
-                        key: ValueKey(_status),
-                        initialValue: _status,
-                        isExpanded: true,
-                        decoration: const InputDecoration(labelText: 'Status'),
-                        items: const [
-                          DropdownMenuItem(
-                            value: 'active',
-                            child: Text('Aktif dan selesai'),
-                          ),
-                          DropdownMenuItem(
-                            value: 'all',
-                            child: Text('Semua status'),
-                          ),
-                          DropdownMenuItem(
-                            value: 'planned',
-                            child: Text('Terjadwal'),
-                          ),
-                          DropdownMenuItem(
-                            value: 'completed',
-                            child: Text('Selesai'),
-                          ),
-                          DropdownMenuItem(
-                            value: 'dismissed',
-                            child: Text('Diarsipkan'),
-                          ),
-                        ],
-                        onChanged: _busy
-                            ? null
-                            : (value) => _filter(() => _status = value!),
-                      ),
-                      Align(
-                        alignment: Alignment.centerLeft,
-                        child: TextButton(
-                          onPressed: _busy
-                              ? null
-                              : () {
-                                  _filter(() {
-                                    _search.clear();
-                                    _status = 'active';
-                                    _days = 7;
-                                  });
-                                  _refresh();
-                                },
-                          child: const Text('Atur ulang filter'),
-                        ),
-                      ),
-                      if (visible.isNotEmpty)
-                        _panel(
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                '${_selected.length} dipilih (maks. 100)',
-                                semanticsLabel:
-                                    '${_selected.length} jadwal dipilih',
+                            DropdownButtonFormField<String>(
+                              key: ValueKey(_status),
+                              initialValue: _status,
+                              isExpanded: true,
+                              decoration: const InputDecoration(
+                                labelText: 'Status',
                               ),
+                              items: const [
+                                DropdownMenuItem(
+                                  value: 'active',
+                                  child: Text('Aktif dan selesai'),
+                                ),
+                                DropdownMenuItem(
+                                  value: 'all',
+                                  child: Text('Semua status'),
+                                ),
+                                DropdownMenuItem(
+                                  value: 'planned',
+                                  child: Text('Terjadwal'),
+                                ),
+                                DropdownMenuItem(
+                                  value: 'completed',
+                                  child: Text('Selesai'),
+                                ),
+                                DropdownMenuItem(
+                                  value: 'dismissed',
+                                  child: Text('Diarsipkan'),
+                                ),
+                              ],
+                              onChanged: _busy
+                                  ? null
+                                  : (value) => _filter(() => _status = value!),
+                            ),
+                            Align(
+                              alignment: Alignment.centerLeft,
+                              child: TextButton(
+                                onPressed: _busy
+                                    ? null
+                                    : () => _filter(() {
+                                        _search.clear();
+                                        _status = 'active';
+                                        _selectedDay = scheduleDay(_today);
+                                      }),
+                                child: const Text('Atur ulang filter'),
+                              ),
+                            ),
+                            if (visible.isNotEmpty) ...[
                               CheckboxListTile(
                                 contentPadding: EdgeInsets.zero,
-                                title: const Text('Pilih semua yang terlihat'),
+                                title: Text(
+                                  'Pilih semua yang terlihat (${_selected.length}/100)',
+                                ),
                                 value: visible
                                     .take(100)
-                                    .every((e) => _selected.contains(e.id)),
+                                    .every(
+                                      (entry) => _selected.contains(entry.id),
+                                    ),
                                 onChanged: _busy
                                     ? null
                                     : (value) => setState(() {
@@ -464,6 +497,7 @@ class _ScheduleViewState extends State<ScheduleView> {
                               ),
                               Wrap(
                                 spacing: 8,
+                                runSpacing: 8,
                                 children: [
                                   FilledButton(
                                     onPressed: _busy || due.isEmpty
@@ -474,10 +508,7 @@ class _ScheduleViewState extends State<ScheduleView> {
                                   OutlinedButton(
                                     onPressed: _busy || planned.isEmpty
                                         ? null
-                                        : () => _apply(
-                                            'dismiss',
-                                            planned.map((e) => e.id).toList(),
-                                          ),
+                                        : () => _apply('dismiss', planned),
                                     child: const Text('Arsipkan'),
                                   ),
                                   OutlinedButton(
@@ -489,20 +520,50 @@ class _ScheduleViewState extends State<ScheduleView> {
                                 ],
                               ),
                             ],
-                          ),
+                          ],
                         ),
+                      ),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              MaterialLocalizations.of(context)
+                                  .formatFullDate(_selectedDay),
+                              style: const TextStyle(
+                                fontSize: 18,
+                                color: JournalStyle.leaf,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                          TextButton(
+                            onPressed: _busy
+                                ? null
+                                : () => _filter(
+                                    () => _selectedDay = scheduleDay(_today),
+                                  ),
+                            child: const Text('Hari ini'),
+                          ),
+                        ],
+                      ),
+                      Text(
+                        '${visible.length} jadwal',
+                        style: const TextStyle(color: JournalStyle.muted),
+                      ),
+                      const SizedBox(height: 12),
                       if (!_busy && visible.isEmpty)
                         _panel(
                           Column(
                             children: [
                               const Icon(
                                 Icons.event_available_outlined,
-                                size: 40,
-                                color: JournalStyle.leaf,
+                                size: 32,
+                                color: JournalStyle.olive,
                               ),
-                              const Text('Tidak ada jadwal yang cocok.'),
+                              const SizedBox(height: 8),
+                              const Text('Tidak ada jadwal pada tanggal ini.'),
                               const Text(
-                                'Ubah filter atau sinkronkan kota setelah menambahkan tanaman ke koleksi.',
+                                'Pilih tanggal bertitik atau sinkronkan koleksimu.',
                                 textAlign: TextAlign.center,
                               ),
                               TextButton(
@@ -514,8 +575,11 @@ class _ScheduleViewState extends State<ScheduleView> {
                         ),
                       for (final entry in visible) _entry(entry),
                       const Text(
-                        'Periksa kelembapan media tanam sebelum menyiram, terutama setelah hujan.',
-                        style: TextStyle(color: JournalStyle.muted),
+                        'Periksa kelembapan media tanam sebelum menyiram.',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: JournalStyle.muted,
+                        ),
                       ),
                     ],
                   ),
@@ -527,6 +591,67 @@ class _ScheduleViewState extends State<ScheduleView> {
       ),
     );
   }
+
+  Widget _weatherPanel() => _panel(
+    Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SwitchListTile.adaptive(
+          contentPadding: EdgeInsets.zero,
+          title: const Text('Sinkronisasi lokasi otomatis'),
+          subtitle: Text(
+            _autoSync
+                ? 'Aktif saat Jadwal dibuka · maks. setiap 15 menit'
+                : 'Gunakan lokasi untuk menyesuaikan prakiraan cuaca.',
+          ),
+          value: _autoSync,
+          onChanged: _busy ? null : _setAutoSync,
+        ),
+        const Text(
+          'Izin lokasi diminta saat diaktifkan. Kamu dapat mematikannya kapan saja.',
+          style: TextStyle(fontSize: 12, color: JournalStyle.muted),
+        ),
+        ExpansionTile(
+          tilePadding: EdgeInsets.zero,
+          title: const Text('Gunakan kota manual'),
+          children: [
+            Form(
+              key: _form,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  TextFormField(
+                    controller: _city,
+                    enabled: !_busy,
+                    maxLength: 100,
+                    decoration: const InputDecoration(
+                      labelText: 'Kota',
+                      hintText: 'Contoh: Jakarta',
+                    ),
+                    textInputAction: TextInputAction.done,
+                    onFieldSubmitted: (_) => _synchronize(),
+                    validator: (value) => (value?.trim().isEmpty ?? true)
+                        ? 'Masukkan kota terlebih dahulu.'
+                        : null,
+                  ),
+                  FilledButton.icon(
+                    onPressed: _busy ? null : _synchronize,
+                    icon: const Icon(Icons.sync),
+                    label: const Text('Sinkronkan jadwal'),
+                  ),
+                  const SizedBox(height: 8),
+                  const Text(
+                    'Sinkronisasi kota manual mematikan lokasi otomatis.',
+                    style: TextStyle(fontSize: 12, color: JournalStyle.muted),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ],
+    ),
+  );
 
   Widget _entry(ScheduleEntry entry) {
     final date = MaterialLocalizations.of(context).formatMediumDate(entry.date);
