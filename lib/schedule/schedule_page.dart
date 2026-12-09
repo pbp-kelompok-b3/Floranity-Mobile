@@ -646,6 +646,7 @@ class _ScheduleViewState extends State<ScheduleView>
                 children: [
                   TextFormField(
                     key: const ValueKey('schedule-city'),
+                    autovalidateMode: AutovalidateMode.onUserInteraction,
                     controller: _city,
                     enabled: !_busy,
                     maxLength: 100,
@@ -660,6 +661,7 @@ class _ScheduleViewState extends State<ScheduleView>
                         : null,
                   ),
                   FilledButton.icon(
+                    key: const ValueKey('schedule-sync'),
                     onPressed: _busy ? null : _synchronize,
                     icon: const Icon(Icons.sync),
                     label: const Text('Sinkronkan jadwal'),

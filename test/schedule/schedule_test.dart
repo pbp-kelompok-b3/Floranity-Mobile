@@ -150,10 +150,14 @@ Future<void> pump(
 }
 
 Future<void> tap(WidgetTester tester, String label) async {
+  // Text entry can schedule a later caret reveal/scroll. Drain it before
+  // positioning the tap target, then settle the scroll before hit testing.
+  await tester.pumpAndSettle();
   final finder = find.text(label).last;
   await tester.ensureVisible(finder);
-  await tester.pump();
-  await tester.tap(finder);
+  await tester.pumpAndSettle();
+  expect(finder.hitTestable(), findsOneWidget);
+  await tester.tap(finder.hitTestable());
   await tester.pumpAndSettle();
 }
 
@@ -588,8 +592,32 @@ void main() {
       find.byKey(const ValueKey('schedule-city')),
       'Jakarta',
     );
-    await tap(tester, 'Sinkronkan jadwal');
+    await tester.pumpAndSettle();
+    expect(find.text('Masukkan kota terlebih dahulu.'), findsNothing);
+    final submit = find.byKey(const ValueKey('schedule-sync'));
+    await tester.ensureVisible(submit);
+    await tester.pumpAndSettle();
+    expect(tester.widget<FilledButton>(submit).onPressed, isNotNull);
+    expect(submit.hitTestable(), findsOneWidget);
+    await tester.tap(submit.hitTestable());
+    await tester.pumpAndSettle();
     expect(service.actions, ['sync:Jakarta']);
+    expect(find.text('Jadwal disinkronkan.'), findsOneWidget);
+  });
+  testWidgets('city synchronization also submits with keyboard Done', (
+    tester,
+  ) async {
+    final service = FakeApi();
+    await pump(tester, service);
+    await tap(tester, 'Gunakan kota manual');
+    final city = find.byKey(const ValueKey('schedule-city'));
+    await tester.ensureVisible(city);
+    await tester.pumpAndSettle();
+    await tester.enterText(city, 'Depok');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(service.actions, ['sync:Depok']);
+    expect(find.text('Jadwal disinkronkan.'), findsOneWidget);
   });
   testWidgets('search and empty state collection shortcut', (tester) async {
     var opened = false;
