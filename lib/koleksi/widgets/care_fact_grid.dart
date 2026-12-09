@@ -23,9 +23,11 @@ class CareFactGrid extends StatelessWidget {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final columns = constraints.maxWidth >= 600
+        final scale = MediaQuery.textScalerOf(context).scale(13.5) / 13.5;
+        final widthForText = constraints.maxWidth / scale;
+        final columns = widthForText >= 600
             ? 3
-            : constraints.maxWidth >= 300
+            : widthForText >= 300
             ? 2
             : 1;
         const spacing = 10.0;
@@ -60,8 +62,6 @@ class CareFactGrid extends StatelessWidget {
                           Expanded(
                             child: Text(
                               fact.label,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
                                 fontSize: 12,
                                 color: KoleksiColors.muted,
@@ -73,8 +73,6 @@ class CareFactGrid extends StatelessWidget {
                       const SizedBox(height: 6),
                       Text(
                         fact.value.isEmpty ? 'Tidak ada data' : fact.value,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
                           fontSize: 13.5,
                           fontWeight: FontWeight.w600,

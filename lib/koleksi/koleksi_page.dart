@@ -28,6 +28,7 @@ class KoleksiPage extends StatefulWidget {
     this.cache,
     this.provider,
     this.active = true,
+    this.onOpenAccount,
   });
 
   final AccountController? account;
@@ -35,6 +36,7 @@ class KoleksiPage extends StatefulWidget {
   final KoleksiCache? cache;
   final KoleksiProvider? provider;
   final bool active;
+  final VoidCallback? onOpenAccount;
 
   @override
   KoleksiPageState createState() => KoleksiPageState();
@@ -170,22 +172,23 @@ class KoleksiPageState extends State<KoleksiPage>
     if (!ready || !mounted) return;
 
     final created = await Navigator.of(context).push<Tanaman>(
-      buildKoleksiRoute(TanamanFormScreen(initialSpesies: fromSpesies)),
+      buildKoleksiRoute(
+        TanamanFormScreen(
+          initialSpesies: fromSpesies,
+          onSave: (draft) async =>
+              await _provider.createTanaman(draft) ??
+              (throw KoleksiApiException(
+                _provider.koleksiError ??
+                    'Gagal menambahkan tanaman ke koleksi.',
+              )),
+        ),
+      ),
     );
     if (created == null || !mounted) return;
-
-    final saved = await _provider.createTanaman(created);
-    if (!mounted) return;
-    if (saved == null) {
-      _showSnackBar(
-        _provider.koleksiError ?? 'Gagal menambahkan tanaman ke koleksi.',
-      );
-      return;
-    }
     if (fromSpesies != null) {
       _tabController.animateTo(0);
     }
-    _showSnackBar('${saved.namaPanggilan} ditambahkan ke koleksi.');
+    _showSnackBar('${created.namaPanggilan} ditambahkan ke koleksi.');
   }
 
   Future<Tanaman?> _openEditTanaman(Tanaman current) async {
@@ -193,19 +196,19 @@ class KoleksiPageState extends State<KoleksiPage>
       _showSnackBar('Tanaman sedang disimpan ke server, tunggu sebentar.');
       return null;
     }
-    final updated = await Navigator.of(context).push<Tanaman>(
-      buildKoleksiRoute(TanamanFormScreen(existingTanaman: current)),
+    final saved = await Navigator.of(context).push<Tanaman>(
+      buildKoleksiRoute(
+        TanamanFormScreen(
+          existingTanaman: current,
+          onSave: (draft) async =>
+              await _provider.updateTanaman(current.id, draft) ??
+              (throw KoleksiApiException(
+                _provider.koleksiError ?? 'Gagal memperbarui info tanaman.',
+              )),
+        ),
+      ),
     );
-    if (updated == null || !mounted) return null;
-
-    final saved = await _provider.updateTanaman(current.id, updated);
-    if (!mounted) return null;
-    if (saved == null) {
-      _showSnackBar(
-        _provider.koleksiError ?? 'Gagal memperbarui info tanaman.',
-      );
-      return null;
-    }
+    if (!mounted || saved == null) return null;
     _showSnackBar('Info ${saved.namaPanggilan} berhasil diperbarui.');
     return saved;
   }
@@ -467,7 +470,7 @@ class KoleksiPageState extends State<KoleksiPage>
     if (_account.profile == null) {
       return _KoleksiGuestCard(
         sessionNotice: _account.sessionNotice,
-        onSignIn: _openAuthScreen,
+        onSignIn: widget.onOpenAccount ?? _openAuthScreen,
         onExploreCatalog: () => _tabController.animateTo(1),
       );
     }
@@ -539,6 +542,7 @@ class KoleksiPageState extends State<KoleksiPage>
         ),
         floatingActionButton: canCreate
             ? FloatingActionButton.extended(
+                heroTag: null,
                 onPressed: () => _openCreateTanaman(),
                 backgroundColor: KoleksiColors.leaf,
                 foregroundColor: Colors.white,
