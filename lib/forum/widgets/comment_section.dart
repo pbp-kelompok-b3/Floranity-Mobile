@@ -37,7 +37,7 @@ class _CommentSectionState extends State<CommentSection> {
     } else {
       try {
         Comment newComment = Comment(commentBody: _commentController.text);
-        await context.read<ForumApiClient>().createComment(widget._post.postId, newComment);
+        await context.read<ForumApiClient>().createComment(widget._post.postId!, newComment);
 
         if (!mounted) return;
         _reload();
@@ -54,11 +54,11 @@ class _CommentSectionState extends State<CommentSection> {
   @override
   void initState() {
     super.initState();
-    _comments = context.read<ForumApiClient>().getComments(widget._post.postId);
+    _comments = context.read<ForumApiClient>().getComments(widget._post.postId!);
   }
 
   Future<void> _reload() async {
-    final future = context.read<ForumApiClient>().getComments(widget._post.postId);
+    final future = context.read<ForumApiClient>().getComments(widget._post.postId!);
 
     setState(() {
       _comments = future;

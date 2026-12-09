@@ -31,14 +31,14 @@ class _PostDetailPageState extends State<PostDetailPage> {
 
     try {
       if (like) {
-        await context.read<ForumApiClient>().likePost(_post.postId);
+        await context.read<ForumApiClient>().likePost(_post.postId!);
 
         if (!mounted) return;
         setState(() {
           _userLikedPost = !_userLikedPost;
         });
       } else if (bookmark) {
-        await context.read<ForumApiClient>().bookmarkPost(_post.postId);
+        await context.read<ForumApiClient>().bookmarkPost(_post.postId!);
 
         if (!mounted) return;
         setState(() {
@@ -58,9 +58,9 @@ class _PostDetailPageState extends State<PostDetailPage> {
   void initState() {
     super.initState();
     _post = widget._post;
-    _userLikedPost = _post.isUserLikes;
-    _userBookmarkedPost = _post.isUserBookmarks;
-    _likesCount = _post.likesCount;
+    _userLikedPost = _post.isUserLikes!;
+    _userBookmarkedPost = _post.isUserBookmarks!;
+    _likesCount = _post.likesCount!;
   }
 
   @override
@@ -96,7 +96,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
                 const Text("•"),
                 const SizedBox(width: 5.0),
                 Text(
-                  DateFormat('dd-MM-yyyy HH:mm').format(_post.createdAt),
+                  DateFormat('dd-MM-yyyy HH:mm').format(_post.createdAt!),
                   style: const TextStyle(fontWeight: FontWeight.w500),
                 ),
               ],

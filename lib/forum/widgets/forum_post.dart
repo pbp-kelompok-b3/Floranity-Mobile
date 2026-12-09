@@ -37,7 +37,7 @@ class ForumPost extends StatelessWidget {
                   SizedBox(width: 5.0,),
 
                   Text(
-                    DateFormat('dd-MM-yyyy HH:mm').format(_post.createdAt),
+                    DateFormat('dd-MM-yyyy HH:mm').format(_post.createdAt!),
                     style: TextStyle(
                         fontWeight: .w500
                     ),
