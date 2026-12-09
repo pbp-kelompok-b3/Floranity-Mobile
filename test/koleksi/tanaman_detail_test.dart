@@ -15,7 +15,11 @@ void main() {
         MaterialApp(
           home: TanamanDetailScreen(
             tanaman: tanaman,
-            onOpenJournal: () => openedJournal = true,
+            onOpenJournal: (selected) async {
+              expect(selected.id, tanaman.id);
+              openedJournal = true;
+              return selected;
+            },
           ),
         ),
       );

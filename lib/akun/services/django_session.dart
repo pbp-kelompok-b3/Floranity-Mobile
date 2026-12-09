@@ -13,13 +13,16 @@ String get floranityBaseUrl {
       ? apiUrl.trim()
       : floranityUrl.trim();
   final url = configured.isEmpty ? floranityProductionUrl : configured;
-  return url.replaceFirst(RegExp(r'(?:/api/v1)?/*$'), '');
+  return _normalizeBaseUrl(url);
 }
+
+String _normalizeBaseUrl(String url) =>
+    url.trim().replaceFirst(RegExp(r'(?:/api/v1)?/*$'), '');
 
 /// Shares the Django session and its CSRF token across authenticated modules.
 class DjangoSession extends http.BaseClient {
   DjangoSession({String? baseUrl, http.Client? client})
-    : baseUrl = Uri.parse(baseUrl ?? floranityBaseUrl),
+    : baseUrl = Uri.parse(_normalizeBaseUrl(baseUrl ?? floranityBaseUrl)),
       _client = client ?? http.Client();
 
   final Uri baseUrl;
@@ -29,10 +32,17 @@ class DjangoSession extends http.BaseClient {
   String? _csrf;
   int _revision = 0;
 
+  int get revision => _revision;
+
   VoidCallback? onSessionExpired;
   bool _authenticated = false;
 
-  Uri endpoint(String path) => Uri.parse('$baseUrl/api/v1/$path');
+  Uri endpoint(String path, {Map<String, String>? queryParameters}) {
+    final uri = Uri.parse('$baseUrl/api/v1/$path');
+    return queryParameters == null || queryParameters.isEmpty
+        ? uri
+        : uri.replace(queryParameters: queryParameters);
+  }
 
   void markSignedIn() {
     _authenticated = true;

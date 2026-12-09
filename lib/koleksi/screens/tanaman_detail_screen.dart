@@ -19,7 +19,7 @@ class TanamanDetailScreen extends StatefulWidget {
   final Future<Tanaman?> Function(Tanaman current)? onEdit;
   final Future<bool> Function(Tanaman current)? onDelete;
   final VoidCallback? onOpenCatalog;
-  final VoidCallback? onOpenJournal;
+  final Future<Tanaman?> Function(Tanaman current)? onOpenJournal;
 
   @override
   State<TanamanDetailScreen> createState() => _TanamanDetailScreenState();
@@ -41,6 +41,11 @@ class _TanamanDetailScreenState extends State<TanamanDetailScreen> {
     if (updated != null && mounted) {
       setState(() => _tanaman = updated);
     }
+  }
+
+  Future<void> _handleOpenJournal() async {
+    final updated = await widget.onOpenJournal?.call(_tanaman);
+    if (mounted && updated != null) setState(() => _tanaman = updated);
   }
 
   Future<void> _handleDelete() async {
@@ -310,7 +315,9 @@ class _TanamanDetailScreenState extends State<TanamanDetailScreen> {
                           ),
                           const SizedBox(height: 14),
                           OutlinedButton.icon(
-                            onPressed: widget.onOpenJournal,
+                            onPressed: widget.onOpenJournal == null
+                                ? null
+                                : _handleOpenJournal,
                             style: OutlinedButton.styleFrom(
                               foregroundColor: KoleksiColors.leaf,
                               side: const BorderSide(color: KoleksiColors.leaf),

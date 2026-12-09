@@ -18,7 +18,8 @@ Tanaman _$TanamanFromJson(Map<String, dynamic> json) => Tanaman(
   tingkatKesulitan: json['tingkat_kesulitan'] as String? ?? '',
   foto: json['foto'] as String? ?? '',
   catatan: json['catatan'] as String? ?? '',
-  jumlahJurnal: (json['jumlah_jurnal'] as num?)?.toInt() ?? 0,
+  jumlahJurnal:
+      (_readJournalCount(json, 'jumlah_jurnal') as num?)?.toInt() ?? 0,
   dibuatPada: json['dibuat_pada'] as String?,
   diperbaruiPada: json['diperbarui_pada'] as String?,
 );

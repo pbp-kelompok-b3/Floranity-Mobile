@@ -48,10 +48,7 @@ class KoleksiApiClient {
     Map<String, dynamic>? body,
   }) async {
     final cleanPath = path.replaceFirst(RegExp(r'^/+'), '');
-    final baseUri = session.endpoint(cleanPath);
-    final uri = (query != null && query.isNotEmpty)
-        ? baseUri.replace(queryParameters: query)
-        : baseUri;
+    final uri = session.endpoint(cleanPath, queryParameters: query);
     final request = http.Request(method, uri);
     if (body != null) {
       request.headers['Content-Type'] = 'application/json';
@@ -226,6 +223,12 @@ class KoleksiApiClient {
       );
     }
     throw _buildError(response, decoded);
+  }
+
+  /// Mengambil detail satu tanaman koleksi milik pengguna yang login.
+  Future<Tanaman> fetchTanamanDetail(int tanamanId) async {
+    final response = await _send('GET', 'koleksi/$tanamanId/');
+    return _expectJsonObject<Tanaman>(response, Tanaman.fromJson);
   }
 
   /// Menambahkan tanaman baru ke koleksi pribadi (mendukung autofill `spesies_id`).

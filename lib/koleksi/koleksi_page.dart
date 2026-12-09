@@ -27,12 +27,14 @@ class KoleksiPage extends StatefulWidget {
     this.apiClient,
     this.cache,
     this.provider,
+    this.active = true,
   });
 
   final AccountController? account;
   final KoleksiApiClient? apiClient;
   final KoleksiCache? cache;
   final KoleksiProvider? provider;
+  final bool active;
 
   @override
   State<KoleksiPage> createState() => _KoleksiPageState();
@@ -228,23 +230,59 @@ class _KoleksiPageState extends State<KoleksiPage>
     }
   }
 
-  void _openJournalModule() {
-    Navigator.of(context).push<void>(
+  Future<Tanaman?> _openJournalModule(Tanaman tanaman) async {
+    var changed = false;
+    await Navigator.of(context).push<void>(
       buildKoleksiRoute(
-        ChangeNotifierProvider<AccountController>.value(
-          value: _account,
-          child: Scaffold(
+        _plantSessionPage(
+          Scaffold(
             appBar: AppBar(
-              title: const Text('Jurnal Pertumbuhan'),
+              title: Text(tanaman.namaPanggilan),
               backgroundColor: KoleksiColors.surface,
               foregroundColor: KoleksiColors.leaf,
               elevation: 0,
             ),
-            body: const JournalPage(),
+            body: JournalPage(
+              account: _account,
+              plantId: tanaman.id,
+              onEntriesChanged: () => changed = true,
+            ),
           ),
         ),
       ),
     );
+    if (!changed || !mounted || _account.profile == null) return null;
+    await _provider.loadKoleksi();
+    if (!mounted || _account.profile == null) return null;
+    try {
+      return await _apiClient.fetchTanamanDetail(tanaman.id);
+    } on KoleksiApiException {
+      return null;
+    }
+  }
+
+  Widget _plantSessionPage(Widget page) {
+    final userId = _account.profile?.userId;
+    if (userId == null) return page;
+    return ListenableBuilder(
+      listenable: _account,
+      child: page,
+      builder: (context, child) {
+        if (userId == _account.profile?.userId) return child!;
+        return Scaffold(
+          appBar: AppBar(title: const Text('Koleksi')),
+          body: const Center(child: Text('Silakan masuk kembali.')),
+        );
+      },
+    );
+  }
+
+  @override
+  void didUpdateWidget(covariant KoleksiPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.active && !oldWidget.active && _account.profile != null) {
+      _provider.loadKoleksi();
+    }
   }
 
   void _openCatalogFromTanaman(Tanaman tanaman) {
@@ -274,14 +312,16 @@ class _KoleksiPageState extends State<KoleksiPage>
     }
     await Navigator.of(context).push<bool>(
       buildKoleksiRoute(
-        TanamanDetailScreen(
-          tanaman: tanaman,
-          onEdit: _openEditTanaman,
-          onDelete: _handleDeleteTanaman,
-          onOpenCatalog: tanaman.spesiesId == null
-              ? null
-              : () => _openCatalogFromTanaman(tanaman),
-          onOpenJournal: _openJournalModule,
+        _plantSessionPage(
+          TanamanDetailScreen(
+            tanaman: tanaman,
+            onEdit: _openEditTanaman,
+            onDelete: _handleDeleteTanaman,
+            onOpenCatalog: tanaman.spesiesId == null
+                ? null
+                : () => _openCatalogFromTanaman(tanaman),
+            onOpenJournal: _openJournalModule,
+          ),
         ),
       ),
     );

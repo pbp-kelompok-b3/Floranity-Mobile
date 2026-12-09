@@ -1,11 +1,11 @@
 {
-    "name": "floranity_mobile",
-    "short_name": "floranity_mobile",
+    "name": "Floranity",
+    "short_name": "Floranity",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",
     "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "description": "A sustainable plant-sharing and care platform built for houseplant enthusiast.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

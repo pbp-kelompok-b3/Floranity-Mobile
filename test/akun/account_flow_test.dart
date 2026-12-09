@@ -7,6 +7,7 @@ import 'package:floranity_mobile/akun/account_controller.dart';
 import 'package:floranity_mobile/akun/screens/edit_profile_screen.dart';
 import 'package:floranity_mobile/akun/services/account_api.dart';
 import 'package:floranity_mobile/akun/services/django_session.dart';
+import 'package:floranity_mobile/journal/widgets/journal_form.dart';
 import 'package:floranity_mobile/main.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -32,6 +33,7 @@ void main() {
       'initials': 'P',
     };
     final requests = <String>[];
+    final journalQueries = <Map<String, String>>[];
     final client = MockClient((request) async {
       final path = request.url.path;
       requests.add('${request.method} $path');
@@ -89,12 +91,31 @@ void main() {
           headers: {'set-cookie': 'sessionid=""; Max-Age=0; Path=/'},
         );
       }
-      return json(path.endsWith('/choices/') ? {} : []);
+      if (path == '/api/v1/koleksi/') {
+        return json([
+          {
+            'id': 30,
+            'nama_panggilan': 'Pakis jendela',
+            'nama_ilmiah': 'Nephrolepis exaltata',
+            'jumlah_jurnal': 8,
+            'jumlah_log_perawatan': 1,
+          },
+        ]);
+      }
+      if (path == '/api/v1/journal/') {
+        journalQueries.add(request.url.queryParameters);
+      }
+      if (path.endsWith('/choices/')) {
+        return json({'activities': [], 'health_statuses': []});
+      }
+      return json([]);
     });
     final api = AccountApi(
       DjangoSession(baseUrl: 'https://floranity.test', client: client),
     );
     await tester.pumpWidget(MyApp(accountApi: api));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Start your plant Journey'));
     await tester.pumpAndSettle();
 
     Future<void> tap(String label) async {
@@ -125,6 +146,24 @@ void main() {
     await tap('Koleksi');
     expect(find.text('Masuk sebagai @pakis'), findsOneWidget);
     expect(requests, contains('GET /api/v1/koleksi/'));
+    await tap('Pakis jendela');
+    expect(find.text('1 catatan pertumbuhan'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Buka di modul Jurnal'),
+      180,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tap('Buka di modul Jurnal');
+    expect(journalQueries.last, {'plant': '30'});
+    await tap('Tambah catatan');
+    final form = tester.widget<JournalForm>(find.byType(JournalForm));
+    expect(form.initialPlant?['id'], 30);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.pageBack();
+    await tester.pumpAndSettle();
 
     await tap('Akun');
     await tap('Lihat profil publik');
@@ -172,6 +211,8 @@ void main() {
       DjangoSession(baseUrl: 'https://floranity.test', client: client),
     );
     await tester.pumpWidget(MyApp(accountApi: api));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Start your plant Journey'));
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Akun').hitTestable());

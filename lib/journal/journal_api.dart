@@ -7,9 +7,10 @@ import 'package:floranity_mobile/akun/services/django_session.dart';
 import 'models/journal_data.dart';
 
 class JournalApi {
-  const JournalApi(this.session);
+  JournalApi(this.session) : _sessionRevision = session.revision;
 
   final DjangoSession session;
+  final int _sessionRevision;
 
   Future<dynamic> _request(
     String method,
@@ -17,7 +18,10 @@ class JournalApi {
     JournalData? data,
     Map<String, String>? query,
   }) async {
-    final uri = session.endpoint(path).replace(queryParameters: query);
+    if (session.revision != _sessionRevision) {
+      throw const JournalException('Sesi masuk telah berubah.');
+    }
+    final uri = session.endpoint(path, queryParameters: query);
     final request = http.Request(method, uri);
     if (data != null) {
       request.headers['Content-Type'] = 'application/json';
