@@ -88,10 +88,13 @@ class _ForumFeedTabState extends State<ForumFeedTab> {
 
         return RefreshIndicator(
           onRefresh: _reload, 
-          child: ListView(
+          child: Padding(
+            padding: EdgeInsets.all(16.0),
+            child: ListView(
             physics: AlwaysScrollableScrollPhysics(),
             children: posts.map((item) => ForumPost(post: item)).toList(),
-          )
+          ),
+          ) 
         );
       }
     );
