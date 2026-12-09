@@ -81,10 +81,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(AkunPage), findsOneWidget);
-    expect(
-      tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
-      3,
-    );
+    expect(selectedNavigationLabel(tester), 'Akun');
     expect(
       tester.state<NavigatorState>(find.byType(Navigator)).canPop(),
       isFalse,
@@ -100,10 +97,7 @@ void main() {
     expect(find.text('Masuk untuk melihat jadwal penyiraman.'), findsOneWidget);
     await tester.tap(find.widgetWithText(FilledButton, 'Masuk'));
     await tester.pumpAndSettle();
-    expect(
-      tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
-      3,
-    );
+    expect(selectedNavigationLabel(tester), 'Akun');
     expect(
       tester.state<NavigatorState>(find.byType(Navigator)).canPop(),
       isFalse,
@@ -126,6 +120,21 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Kembali ke ruang tumbuhmu.'), findsOneWidget);
+      for (final label in [
+        'Beranda',
+        'Koleksi',
+        'Jadwal',
+        'Jurnal',
+        'Forum',
+        'Akun',
+      ]) {
+        final destination = find.widgetWithText(NavigationDestination, label);
+        expect(tester.getSize(destination).width, greaterThanOrEqualTo(48));
+      }
+      expect(selectedNavigationLabel(tester), 'Akun');
+      await tester.tap(find.widgetWithText(NavigationDestination, 'Beranda'));
+      await tester.pumpAndSettle();
+      expect(selectedNavigationLabel(tester), 'Beranda');
       expect(
         tester.state<NavigatorState>(find.byType(Navigator)).canPop(),
         isFalse,
@@ -156,4 +165,9 @@ void main() {
       expect(find.textContaining('Let good'), findsOneWidget);
     },
   );
+}
+
+String selectedNavigationLabel(WidgetTester tester) {
+  final bar = tester.widget<NavigationBar>(find.byType(NavigationBar));
+  return (bar.destinations[bar.selectedIndex] as NavigationDestination).label;
 }

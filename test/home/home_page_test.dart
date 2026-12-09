@@ -53,10 +53,7 @@ void main() {
       await tester.ensureVisible(catalog);
       await tester.tap(catalog);
       await tester.pumpAndSettle();
-      expect(
-        tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
-        0,
-      );
+      expect(selectedNavigationLabel(tester), 'Koleksi');
       final tabs = tester.widget<TabBar>(
         find.descendant(
           of: find.byType(KoleksiPage),
@@ -147,3 +144,8 @@ AccountController _account(http.Response Function(http.Request) handle) =>
         ),
       ),
     );
+
+String selectedNavigationLabel(WidgetTester tester) {
+  final bar = tester.widget<NavigationBar>(find.byType(NavigationBar));
+  return (bar.destinations[bar.selectedIndex] as NavigationDestination).label;
+}

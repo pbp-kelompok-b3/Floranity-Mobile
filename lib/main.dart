@@ -12,6 +12,7 @@ import 'package:floranity_mobile/akun/screens/auth_screen.dart';
 import 'package:floranity_mobile/journal/widgets/journal_page.dart';
 import 'package:floranity_mobile/koleksi/koleksi_page.dart';
 import 'package:floranity_mobile/schedule/schedule_page.dart';
+import 'package:floranity_mobile/navigation/floranity_navigation_bar.dart';
 
 void main() {
   runApp(const MyApp());
@@ -36,11 +37,6 @@ class MyApp extends StatelessWidget {
               seedColor: const Color(0xff244d3b),
             ),
             fontFamily: 'DM Sans',
-            navigationBarTheme: const NavigationBarThemeData(
-              backgroundColor: Color(0xfffbfcf8),
-              indicatorColor: Color(0xffdfeccf),
-              height: 68,
-            ),
             useMaterial3: true,
           ),
           home: const LandingPage(),
@@ -154,41 +150,9 @@ class _MainNavigationPageState extends State<MainNavigationPage> {
           ),
         ],
       ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _selectedIndex,
-        onDestinationSelected: _selectTab,
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.local_florist_outlined),
-            selectedIcon: Icon(Icons.local_florist),
-            label: 'Koleksi',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.book_outlined),
-            selectedIcon: Icon(Icons.book),
-            label: 'Jurnal',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.forum_outlined),
-            selectedIcon: Icon(Icons.forum),
-            label: 'Forum',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.person_outline),
-            selectedIcon: Icon(Icons.person),
-            label: 'Akun',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.calendar_month_outlined),
-            selectedIcon: Icon(Icons.calendar_month),
-            label: 'Jadwal',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.home_outlined),
-            selectedIcon: Icon(Icons.home),
-            label: 'Beranda',
-          ),
-        ],
+      bottomNavigationBar: FloranityNavigationBar(
+        selectedTab: _selectedIndex,
+        onTabSelected: _selectTab,
       ),
     );
   }
