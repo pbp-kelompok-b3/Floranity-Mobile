@@ -106,7 +106,12 @@ void main() {
         journalQueries.add(request.url.queryParameters);
       }
       if (path.endsWith('/choices/')) {
-        return json({'activities': [], 'health_statuses': []});
+        return json({
+          'activities': [
+            {'value': 'watering', 'label': 'Penyiraman'},
+          ],
+          'health_statuses': [],
+        });
       }
       return json([]);
     });
@@ -141,7 +146,7 @@ void main() {
     expect(find.text('pakis@example.test'), findsOneWidget);
 
     await tap('Jurnal');
-    expect(find.text('Catatan terbaru tampil lebih dulu.'), findsOneWidget);
+    expect(find.text('Belum ada catatan jurnal.'), findsOneWidget);
     expect(requests, contains('GET /api/v1/journal/'));
     await tap('Koleksi');
     expect(find.text('Masuk sebagai @pakis'), findsOneWidget);
@@ -157,7 +162,7 @@ void main() {
     expect(journalQueries.last, {'plant': '30'});
     await tap('Tambah catatan');
     final form = tester.widget<JournalForm>(find.byType(JournalForm));
-    expect(form.initialPlant?['id'], 30);
+    expect(form.initialPlant?.id, 30);
     await tester.pageBack();
     await tester.pumpAndSettle();
     await tester.pageBack();
@@ -176,7 +181,7 @@ void main() {
     expect(find.text('Kembali ke ruang tumbuhmu.'), findsOneWidget);
     await tap('Jurnal');
     expect(
-      find.text('Masuk dengan akun Floranity untuk membuka jurnal tanamanmu.'),
+      find.text('Masuk untuk melihat dan menambahkan catatan jurnal.'),
       findsOneWidget,
     );
     await tap('Koleksi');

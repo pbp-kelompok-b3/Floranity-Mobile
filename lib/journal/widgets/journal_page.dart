@@ -181,23 +181,30 @@ class _JournalViewState extends State<_JournalView> {
       return;
     }
     await _run(() async {
-      final choices = await _api.choices();
-      if (!mounted) return;
-      final plants = await _collection.fetchKoleksi();
-      if (!mounted) return;
+      try {
+        await _loadFormOptions();
+      } finally {
+        if (mounted) await _loadEntries();
+      }
+    });
+  }
 
-      setState(() {
-        _choices = choices;
-        _plants = plants;
-        if (!plants.any((plant) => plant.id == _plantId)) _plantId = null;
-        if (!choices.activities.any((choice) => choice.value == _activity)) {
-          _activity = null;
-        }
-        if (!choices.healthStatuses.any((choice) => choice.value == _health)) {
-          _health = null;
-        }
-      });
-      await _loadEntries();
+  Future<void> _loadFormOptions() async {
+    final choices = await _api.choices();
+    if (!mounted) return;
+    final plants = await _collection.fetchKoleksi();
+    if (!mounted) return;
+
+    setState(() {
+      _choices = choices;
+      _plants = plants;
+      if (!plants.any((plant) => plant.id == _plantId)) _plantId = null;
+      if (!choices.activities.any((choice) => choice.value == _activity)) {
+        _activity = null;
+      }
+      if (!choices.healthStatuses.any((choice) => choice.value == _health)) {
+        _health = null;
+      }
     });
   }
 

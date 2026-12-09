@@ -41,6 +41,46 @@ void main() {
     },
   );
 
+  testWidgets('Existing notes load when collection is unavailable', (
+    tester,
+  ) async {
+    var collectionAvailable = false;
+    final account = _account((request) {
+      return switch (request.url.path) {
+        '/api/v1/journal/choices/' => _json({
+          'activities': [
+            {'value': 'watering', 'label': 'Penyiraman'},
+          ],
+        }),
+        '/api/v1/koleksi/' =>
+          collectionAvailable
+              ? _json([])
+              : _json({'detail': 'Koleksi sedang tidak tersedia.'}, 503),
+        '/api/v1/journal/' => _json([_entry]),
+        _ => throw StateError('Unexpected request: ${request.url}'),
+      };
+    });
+    addTearDown(account.dispose);
+    await account.refreshProfile();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: JournalPage(account: account)),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Monstera koleksi'), findsOneWidget);
+    expect(find.text('Tambah catatan'), findsNothing);
+
+    collectionAvailable = true;
+    await tester.tap(find.text('Coba lagi'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Monstera koleksi'), findsOneWidget);
+    expect(find.text('Coba lagi'), findsNothing);
+    expect(find.text('Tambah catatan'), findsOneWidget);
+  });
+
   testWidgets(
     'Scoped creation uses collection identity and refreshes the journal',
     (tester) async {

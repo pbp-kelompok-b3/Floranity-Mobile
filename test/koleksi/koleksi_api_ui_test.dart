@@ -261,7 +261,7 @@ void main() {
       await tester.tap(find.text('Buka di modul Jurnal'));
       await tester.pumpAndSettle();
       expect(find.byType(JournalPage), findsOneWidget);
-      expect(find.text('Catatan terbaru tampil lebih dulu.'), findsOneWidget);
+      expect(find.text('Belum ada catatan jurnal.'), findsOneWidget);
 
       await tester.pageBack();
       await tester.pumpAndSettle();
