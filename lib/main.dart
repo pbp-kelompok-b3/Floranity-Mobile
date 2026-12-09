@@ -6,7 +6,9 @@ import 'package:floranity_mobile/akun/services/account_api.dart';
 import 'package:floranity_mobile/akun/services/django_session.dart';
 import 'package:floranity_mobile/akun/akun_page.dart';
 import 'package:floranity_mobile/forum/forum_page.dart';
-import 'package:floranity_mobile/home/landing_page.dart';
+import 'package:floranity_mobile/home/screens/landing_page.dart';
+import 'package:floranity_mobile/home/screens/home_page.dart';
+import 'package:floranity_mobile/akun/screens/auth_screen.dart';
 import 'package:floranity_mobile/journal/widgets/journal_page.dart';
 import 'package:floranity_mobile/koleksi/koleksi_page.dart';
 import 'package:floranity_mobile/schedule/schedule_page.dart';
@@ -61,8 +63,9 @@ class MyApp extends StatelessWidget {
 }
 
 class MainNavigationPage extends StatefulWidget {
-  const MainNavigationPage({super.key, this.initialIndex = 0});
+  const MainNavigationPage({super.key, this.initialIndex = homeIndex});
 
+  static const homeIndex = 5;
   final int initialIndex;
 
   @override
@@ -71,6 +74,8 @@ class MainNavigationPage extends StatefulWidget {
 
 class _MainNavigationPageState extends State<MainNavigationPage> {
   late int _selectedIndex;
+  final _collectionKey = GlobalKey<KoleksiPageState>();
+  int _createLogRequest = 0;
 
   static const List<String> _titles = [
     'Koleksi',
@@ -78,6 +83,7 @@ class _MainNavigationPageState extends State<MainNavigationPage> {
     'Forum',
     'Akun',
     'Jadwal',
+    'Floranity',
   ];
 
   @override
@@ -91,6 +97,24 @@ class _MainNavigationPageState extends State<MainNavigationPage> {
     setState(() => _selectedIndex = index);
   }
 
+  void _openCollection({bool catalog = false, bool create = false}) {
+    _selectTab(0);
+    final collection = _collectionKey.currentState;
+    if (catalog) collection?.openCatalog();
+    if (create) collection?.addPlant();
+    if (!catalog && !create) collection?.showCollection();
+  }
+
+  Future<void> _register() async {
+    final account = context.read<AccountController>();
+    final username = await Navigator.of(context).push<String>(
+      MaterialPageRoute(
+        builder: (_) => AuthScreen(account: account, register: true),
+      ),
+    );
+    if (mounted && username != null) _selectTab(3);
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -98,9 +122,10 @@ class _MainNavigationPageState extends State<MainNavigationPage> {
       body: IndexedStack(
         index: _selectedIndex,
         children: [
-          KoleksiPage(active: _selectedIndex == 0),
+          KoleksiPage(key: _collectionKey, active: _selectedIndex == 0),
           JournalPage(
             active: _selectedIndex == 1,
+            createRequest: _createLogRequest,
             onOpenAccount: () => _selectTab(3),
           ),
           const ForumPage(),
@@ -109,6 +134,21 @@ class _MainNavigationPageState extends State<MainNavigationPage> {
             active: _selectedIndex == 4,
             onOpenAccount: () => _selectTab(3),
             onOpenCollection: () => _selectTab(0),
+          ),
+          HomePage(
+            active: _selectedIndex == MainNavigationPage.homeIndex,
+            onLogin: () => _selectTab(3),
+            onRegister: _register,
+            onCollection: () => _openCollection(),
+            onCatalog: () => _openCollection(catalog: true),
+            onAddPlant: () => _openCollection(create: true),
+            onJournal: () => _selectTab(1),
+            onLogCare: () {
+              _createLogRequest++;
+              _selectTab(1);
+            },
+            onForum: () => _selectTab(2),
+            onSchedule: () => _selectTab(4),
           ),
         ],
       ),
@@ -140,6 +180,11 @@ class _MainNavigationPageState extends State<MainNavigationPage> {
             icon: Icon(Icons.calendar_month_outlined),
             selectedIcon: Icon(Icons.calendar_month),
             label: 'Jadwal',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.home_outlined),
+            selectedIcon: Icon(Icons.home),
+            label: 'Beranda',
           ),
         ],
       ),

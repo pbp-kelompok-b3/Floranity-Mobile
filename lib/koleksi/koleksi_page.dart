@@ -37,10 +37,10 @@ class KoleksiPage extends StatefulWidget {
   final bool active;
 
   @override
-  State<KoleksiPage> createState() => _KoleksiPageState();
+  KoleksiPageState createState() => KoleksiPageState();
 }
 
-class _KoleksiPageState extends State<KoleksiPage>
+class KoleksiPageState extends State<KoleksiPage>
     with SingleTickerProviderStateMixin {
   late final TabController _tabController;
   late final AccountController _account;
@@ -154,6 +154,15 @@ class _KoleksiPageState extends State<KoleksiPage>
     final loggedIn = await Navigator.of(context)
         .push<bool>(buildKoleksiRoute(_KoleksiAuthScreen(account: _account)));
     return (loggedIn == true || _account.profile != null) && mounted;
+  }
+
+  void showCollection() => _tabController.animateTo(0);
+
+  void openCatalog() => _tabController.animateTo(1);
+
+  Future<void> addPlant() {
+    showCollection();
+    return _openCreateTanaman();
   }
 
   Future<void> _openCreateTanaman({Spesies? fromSpesies}) async {

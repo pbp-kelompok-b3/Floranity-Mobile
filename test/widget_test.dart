@@ -12,7 +12,7 @@ void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
   testWidgets(
-    'Onboarding advances through all 3 slides and enters five-tab app on Start your plant Journey',
+    'Onboarding advances through all 3 slides and enters Beranda on Start your plant Journey',
     (tester) async {
       tester.view.physicalSize = const Size(390, 844);
       tester.view.devicePixelRatio = 1;
@@ -45,8 +45,8 @@ void main() {
       await tester.tap(find.text('Start your plant Journey'));
       await tester.pumpAndSettle();
 
-      expect(find.byType(KoleksiPage), findsOneWidget);
-      expect(find.byType(NavigationDestination), findsNWidgets(5));
+      expect(find.text('Selamat datang di Floranity'), findsOneWidget);
+      expect(find.byType(NavigationDestination), findsNWidgets(6));
       expect(
         tester.state<NavigatorState>(find.byType(Navigator)).canPop(),
         isFalse,

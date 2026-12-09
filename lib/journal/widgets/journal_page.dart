@@ -20,6 +20,7 @@ class JournalPage extends StatelessWidget {
     this.account,
     this.plantId,
     this.active = true,
+    this.createRequest = 0,
     this.onOpenAccount,
     this.onEntriesChanged,
   });
@@ -27,6 +28,7 @@ class JournalPage extends StatelessWidget {
   final AccountController? account;
   final int? plantId;
   final bool active;
+  final int createRequest;
   final VoidCallback? onOpenAccount;
   final VoidCallback? onEntriesChanged;
 
@@ -73,6 +75,7 @@ class JournalPage extends StatelessWidget {
       session: session,
       plantId: plantId,
       active: active,
+      createRequest: createRequest,
       onEntriesChanged: onEntriesChanged,
     );
   }
@@ -98,9 +101,11 @@ class _JournalView extends StatefulWidget {
     required this.session,
     required this.plantId,
     required this.active,
+    required this.createRequest,
     this.onEntriesChanged,
   });
 
+  final int createRequest;
   final DjangoSession session;
   final int? plantId;
   final bool active;
@@ -123,6 +128,7 @@ class _JournalViewState extends State<_JournalView> {
   bool _busy = false;
   bool _refreshPending = false;
   bool _formOpen = false;
+  bool _openFormAfterRefresh = false;
   bool _filteredResults = false;
   List<JournalEntry> _logs = [];
   List<Tanaman> _plants = [];
@@ -145,7 +151,18 @@ class _JournalViewState extends State<_JournalView> {
   @override
   void didUpdateWidget(covariant _JournalView oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.active && !oldWidget.active) _refresh();
+    if (!widget.active) _openFormAfterRefresh = false;
+    if (widget.active && widget.createRequest != oldWidget.createRequest) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _openRequestedForm());
+    } else if (widget.active && !oldWidget.active) {
+      _refresh();
+    }
+  }
+
+  Future<void> _openRequestedForm() async {
+    if (!mounted || !widget.active) return;
+    _openFormAfterRefresh = true;
+    await _refresh();
   }
 
   @override
@@ -187,6 +204,13 @@ class _JournalViewState extends State<_JournalView> {
         if (mounted) await _loadEntries();
       }
     });
+    if (!mounted || !widget.active || !_openFormAfterRefresh) return;
+    _openFormAfterRefresh = false;
+    if (_canCreate && _error == null) {
+      await _edit();
+    } else if (_error == null) {
+      _notice('Pilihan aktivitas belum tersedia. Muat ulang jurnal.');
+    }
   }
 
   Future<void> _loadFormOptions() async {

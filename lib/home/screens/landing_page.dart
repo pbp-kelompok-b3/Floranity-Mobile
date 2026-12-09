@@ -196,7 +196,7 @@ class _LandingPageState extends State<LandingPage> {
                           child: SizedBox(
                             height: 52,
                             child: FilledButton(
-                              onPressed: () => _enterApp(initialTab: 0),
+                              onPressed: () => _enterApp(initialTab: MainNavigationPage.homeIndex),
                               style: FilledButton.styleFrom(
                                 backgroundColor: _leaf,
                                 foregroundColor: Colors.white,
