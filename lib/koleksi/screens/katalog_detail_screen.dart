@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:floranity_mobile/koleksi/config/koleksi_config.dart';
 import 'package:floranity_mobile/koleksi/models/katalog_response.dart';
 import 'package:floranity_mobile/koleksi/models/spesies.dart';
 import 'package:floranity_mobile/koleksi/theme/koleksi_theme.dart';
 import 'package:floranity_mobile/koleksi/widgets/care_fact_grid.dart';
+import 'package:floranity_mobile/koleksi/widgets/koleksi_ui_helpers.dart';
 
 /// Halaman detail spesies dari Katalog Floranity.
 class KatalogDetailScreen extends StatefulWidget {
@@ -11,14 +11,12 @@ class KatalogDetailScreen extends StatefulWidget {
     super.key,
     required this.spesies,
     this.detailTerkunci = false,
-    this.onAddToCollection,
     this.detailLoader,
     this.onAddSpesies,
   });
 
   final Spesies spesies;
   final bool detailTerkunci;
-  final VoidCallback? onAddToCollection;
   final Future<KatalogDetailResponse?> Function(int spesiesId)? detailLoader;
   final ValueChanged<Spesies>? onAddSpesies;
 
@@ -57,49 +55,12 @@ class _KatalogDetailScreenState extends State<KatalogDetailScreen> {
     }
   }
 
-  void _openImageZoom(BuildContext context, String imageUrl) {
-    showDialog<void>(
-      context: context,
-      builder: (dialogContext) => Dialog(
-        backgroundColor: Colors.black,
-        insetPadding: const EdgeInsets.all(16),
-        child: Stack(
-          children: [
-            InteractiveViewer(
-              minScale: 1,
-              maxScale: 4,
-              child: AspectRatio(
-                aspectRatio: 1,
-                child: imageUrl.startsWith('http')
-                    ? Image.network(
-                        imageUrl,
-                        fit: BoxFit.contain,
-                        errorBuilder: (_, _, _) => const _LargeSpeciesIcon(),
-                      )
-                    : const _LargeSpeciesIcon(),
-              ),
-            ),
-            Positioned(
-              top: 8,
-              right: 8,
-              child: IconButton.filled(
-                onPressed: () => Navigator.of(dialogContext).pop(),
-                icon: const Icon(Icons.close),
-                tooltip: 'Tutup pratinjau',
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
-    final imageUrl = KoleksiConfig.resolveMediaUrl(_spesies.gambar);
-    final VoidCallback? addAction = widget.onAddSpesies != null
-        ? () => widget.onAddSpesies!(_spesies)
-        : widget.onAddToCollection;
+    final imageUrl = resolveKoleksiMediaUrl(_spesies.gambar);
+    final VoidCallback? addAction = widget.onAddSpesies == null
+        ? null
+        : () => widget.onAddSpesies!(_spesies);
 
     final facts = [
       CareFactItem(
@@ -146,72 +107,12 @@ class _KatalogDetailScreenState extends State<KatalogDetailScreen> {
         builder: (context, constraints) {
           final isWide = constraints.maxWidth >= 760;
 
-          final photoCard = GestureDetector(
-            onTap: () => _openImageZoom(context, imageUrl),
-            child: Hero(
-              tag: 'spesies-${_spesies.id}',
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(20),
-                child: Container(
-                  width: double.infinity,
-                  constraints: BoxConstraints(
-                    maxHeight: isWide ? 360 : 280,
-                    minHeight: 220,
-                  ),
-                  decoration: BoxDecoration(
-                    color: KoleksiColors.leafLight,
-                    border: Border.all(color: KoleksiColors.border),
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      imageUrl.startsWith('http')
-                          ? Image.network(
-                              imageUrl,
-                              fit: BoxFit.cover,
-                              errorBuilder: (_, _, _) =>
-                                  const _LargeSpeciesIcon(),
-                            )
-                          : const _LargeSpeciesIcon(),
-                      Positioned(
-                        right: 12,
-                        bottom: 12,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 6,
-                          ),
-                          decoration: BoxDecoration(
-                            color: const Color(0xCCFFFFFF),
-                            borderRadius: BorderRadius.circular(99),
-                          ),
-                          child: const Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                Icons.zoom_in,
-                                size: 16,
-                                color: KoleksiColors.leaf,
-                              ),
-                              SizedBox(width: 4),
-                              Text(
-                                'Perbesar',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                  color: KoleksiColors.leaf,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
+          final photoCard = KoleksiPhotoZoomCard(
+            heroTag: 'spesies-${_spesies.id}',
+            imageUrl: imageUrl,
+            placeholderIcon: Icons.eco_outlined,
+            maxHeight: isWide ? 360 : 280,
+            minHeight: 220,
           );
 
           final detailContent = Column(
@@ -249,17 +150,9 @@ class _KatalogDetailScreenState extends State<KatalogDetailScreen> {
               ],
               if (_detailTerkunci) ...[
                 const SizedBox(height: 14),
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: KoleksiColors.leafLight,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: KoleksiColors.border),
-                  ),
-                  child: const Text(
-                    'Perenual hanya membuka detail lengkap spesies ini untuk paket berbayar, jadi yang tampil di bawah adalah data ringkas.',
-                    style: TextStyle(fontSize: 13, color: KoleksiColors.ink),
-                  ),
+                const KoleksiInfoBanner(
+                  icon: Icons.lock_outline,
+                  text: 'Perenual hanya membuka detail lengkap spesies ini untuk paket berbayar, jadi yang tampil di bawah adalah data ringkas.',
                 ),
               ],
               const SizedBox(height: 16),
@@ -347,17 +240,6 @@ class _KatalogDetailScreenState extends State<KatalogDetailScreen> {
           );
         },
       ),
-    );
-  }
-}
-
-class _LargeSpeciesIcon extends StatelessWidget {
-  const _LargeSpeciesIcon();
-
-  @override
-  Widget build(BuildContext context) {
-    return const Center(
-      child: Icon(Icons.eco_outlined, size: 72, color: KoleksiColors.leaf),
     );
   }
 }

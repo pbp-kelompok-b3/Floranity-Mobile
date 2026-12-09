@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:floranity_mobile/koleksi/config/koleksi_config.dart';
 import 'package:floranity_mobile/koleksi/models/spesies.dart';
 import 'package:floranity_mobile/koleksi/theme/koleksi_theme.dart';
+import 'package:floranity_mobile/koleksi/widgets/koleksi_ui_helpers.dart';
 
 /// Kartu spesies katalog yang dapat digunakan ulang pada tampilan grid.
 class SpesiesCard extends StatelessWidget {
@@ -12,7 +12,7 @@ class SpesiesCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final imageUrl = KoleksiConfig.resolveMediaUrl(spesies.gambar);
+    final imageUrl = resolveKoleksiMediaUrl(spesies.gambar);
 
     return Material(
       color: KoleksiColors.surface,

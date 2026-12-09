@@ -1,29 +1,14 @@
+import 'dart:convert';
+
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:floranity_mobile/akun/account_controller.dart';
+import 'package:floranity_mobile/akun/services/account_api.dart';
+import 'package:floranity_mobile/akun/services/django_session.dart';
 import 'package:floranity_mobile/koleksi/models/spesies.dart';
 import 'package:floranity_mobile/koleksi/models/tanaman.dart';
 
-/// Opsi filter dropdown untuk kebutuhan air dan cahaya di Katalog Spesies.
-class FilterOption {
-  const FilterOption({required this.code, required this.label});
-
-  final String code;
-  final String label;
-}
-
-const List<FilterOption> pilihanAir = [
-  FilterOption(code: 'frequent', label: 'Sering'),
-  FilterOption(code: 'average', label: 'Rata-rata'),
-  FilterOption(code: 'minimum', label: 'Sedikit'),
-  FilterOption(code: 'none', label: 'Tidak perlu'),
-];
-
-const List<FilterOption> pilihanCahaya = [
-  FilterOption(code: 'full_sun', label: 'Matahari Penuh'),
-  FilterOption(code: 'sun-part_shade', label: 'Matahari Sebagian'),
-  FilterOption(code: 'part_shade', label: 'Teduh Sebagian'),
-  FilterOption(code: 'full_shade', label: 'Teduh Penuh'),
-];
-
-/// Data sampel tanaman untuk pengujian widget lokal.
+/// Data sampel tanaman untuk pengujian unit dan widget lokal.
 const List<Tanaman> sampleTanamanList = [
   Tanaman(
     id: 1,
@@ -66,7 +51,7 @@ const List<Tanaman> sampleTanamanList = [
   ),
 ];
 
-/// Data sampel spesies untuk filter fallback lokal dan pengujian widget.
+/// Data sampel spesies untuk pengujian unit, widget, dan fallback lokal.
 const List<Spesies> sampleSpesiesList = [
   Spesies(
     id: 1,
@@ -141,3 +126,91 @@ const List<Spesies> sampleSpesiesList = [
     deskripsi: 'Sukulen tahan panas. Terlalu sering disiram membuat batangnya membusuk.',
   ),
 ];
+
+Map<String, dynamic> mockProfileJson({
+  int userId = 1,
+  String username = 'rama',
+  String displayName = 'Rama Sanjaya',
+}) {
+  return <String, dynamic>{
+    'user_id': userId,
+    'display_name': displayName,
+    'bio': '',
+    'avatar_url': null,
+    'joined_at': '2026-11-25T19:00:00+07:00',
+    'initials': username.isNotEmpty ? username[0].toUpperCase() : 'F',
+    'username': username,
+    'email': '$username@example.test',
+  };
+}
+
+/// Membungkus [MockClient] ke dalam [DjangoSession] untuk pengujian.
+DjangoSession createMockSession(
+  MockClientHandler handler, {
+  bool autoCsrf = true,
+  String baseUrl = 'https://floranity.test',
+}) {
+  return DjangoSession(
+    baseUrl: baseUrl,
+    client: MockClient((request) async {
+      if (autoCsrf && request.url.path == '/api/v1/akun/csrf/') {
+        return http.Response(
+          jsonEncode({'csrfToken': 'test-csrf'}),
+          200,
+          headers: {
+            'content-type': 'application/json',
+            'set-cookie': 'csrftoken=test-csrf; Path=/',
+          },
+        );
+      }
+      return handler(request);
+    }),
+  );
+}
+
+/// Membuat [AccountController] yang sudah login dengan mock endpoint akun.
+Future<AccountController> createSignedInAccount({
+  MockClientHandler? handler,
+  int userId = 1,
+  String username = 'rama',
+  String displayName = 'Rama Sanjaya',
+}) async {
+  final profile = mockProfileJson(
+    userId: userId,
+    username: username,
+    displayName: displayName,
+  );
+  final session = createMockSession((request) async {
+    switch (request.url.path) {
+      case '/api/v1/akun/login/':
+        return http.Response(
+          jsonEncode(profile),
+          200,
+          headers: {
+            'content-type': 'application/json',
+            'set-cookie': 'csrftoken=test-csrf; Path=/, sessionid=mock-session; HttpOnly; Path=/',
+          },
+        );
+      case '/api/v1/akun/me/':
+        return http.Response(
+          jsonEncode(profile),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      case '/api/v1/akun/logout/':
+        return http.Response(
+          '',
+          204,
+          headers: {'set-cookie': 'sessionid=""; Max-Age=0; Path=/'},
+        );
+      default:
+        if (handler != null) {
+          return handler(request);
+        }
+        return http.Response('', 404);
+    }
+  });
+  final account = AccountController(AccountApi(session));
+  await account.login(username, 'secret123');
+  return account;
+}

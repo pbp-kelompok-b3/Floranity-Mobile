@@ -3,7 +3,6 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
-import 'package:http/testing.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:floranity_mobile/koleksi/models/katalog_response.dart';
@@ -14,9 +13,9 @@ import 'package:floranity_mobile/koleksi/services/koleksi_api_client.dart';
 import 'package:floranity_mobile/koleksi/services/koleksi_cache.dart';
 import 'package:floranity_mobile/koleksi/widgets/katalog_tab.dart';
 
-void main() {
-  const baseUrl = 'https://floranity.test';
+import 'koleksi_test_fixtures.dart';
 
+void main() {
   testWidgets(
     'KatalogTab debounces search and sends filter parameters to API',
     (tester) async {
@@ -27,39 +26,37 @@ void main() {
       addTearDown(tester.view.resetDevicePixelRatio);
 
       final requests = <Map<String, String>>[];
-      final apiClient = KoleksiApiClient(
-        httpClient: MockClient((request) async {
-          requests.add(request.url.queryParameters);
-          final q = request.url.queryParameters['q'] ?? '';
-          final results = q == 'tomat'
-              ? [
-                  {
-                    'id': 3,
-                    'nama_umum': 'Tomat',
-                    'nama_ilmiah': 'Solanum lycopersicum',
-                  },
-                ]
-              : [
-                  {
-                    'id': 1,
-                    'nama_umum': 'Monstera',
-                    'nama_ilmiah': 'Monstera deliciosa',
-                  },
-                ];
-          return http.Response(
-            jsonEncode({
-              'halaman': 1,
-              'ada_halaman_berikut': false,
-              'api_error': false,
-              'results': results,
-            }),
-            200,
-          );
-        }),
-        baseUrlOverride: baseUrl,
-      );
+      final session = createMockSession((request) async {
+        requests.add(request.url.queryParameters);
+        final q = request.url.queryParameters['q'] ?? '';
+        final results = q == 'tomat'
+            ? [
+                {
+                  'id': 3,
+                  'nama_umum': 'Tomat',
+                  'nama_ilmiah': 'Solanum lycopersicum',
+                },
+              ]
+            : [
+                {
+                  'id': 1,
+                  'nama_umum': 'Monstera',
+                  'nama_ilmiah': 'Monstera deliciosa',
+                },
+              ];
+        return http.Response(
+          jsonEncode({
+            'halaman': 1,
+            'ada_halaman_berikut': false,
+            'api_error': false,
+            'results': results,
+          }),
+          200,
+        );
+      });
+      addTearDown(session.close);
 
-      final provider = KoleksiProvider(apiClient: apiClient);
+      final provider = KoleksiProvider(apiClient: KoleksiApiClient(session));
 
       await tester.pumpWidget(
         ChangeNotifierProvider<KoleksiProvider>.value(
@@ -101,30 +98,26 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    final apiClient = KoleksiApiClient(
-      httpClient: MockClient((request) async {
-        final page = int.parse(request.url.queryParameters['page'] ?? '1');
-        return http.Response(
-          jsonEncode({
-            'halaman': page,
-            'ada_halaman_berikut': page == 1,
-            'api_error': false,
-            'results': [
-              {
-                'id': page,
-                'nama_umum': page == 1
-                    ? 'Monstera Halaman 1'
-                    : 'Basil Halaman 2',
-              },
-            ],
-          }),
-          200,
-        );
-      }),
-      baseUrlOverride: baseUrl,
-    );
+    final session = createMockSession((request) async {
+      final page = int.parse(request.url.queryParameters['page'] ?? '1');
+      return http.Response(
+        jsonEncode({
+          'halaman': page,
+          'ada_halaman_berikut': page == 1,
+          'api_error': false,
+          'results': [
+            {
+              'id': page,
+              'nama_umum': page == 1 ? 'Monstera Halaman 1' : 'Basil Halaman 2',
+            },
+          ],
+        }),
+        200,
+      );
+    });
+    addTearDown(session.close);
 
-    final provider = KoleksiProvider(apiClient: apiClient);
+    final provider = KoleksiProvider(apiClient: KoleksiApiClient(session));
 
     await tester.pumpWidget(
       ChangeNotifierProvider<KoleksiProvider>.value(
@@ -163,28 +156,26 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     var mode = 'error';
-    final apiClient = KoleksiApiClient(
-      httpClient: MockClient((request) async {
-        if (mode == 'ok') {
-          return http.Response(
-            jsonEncode({
-              'halaman': 1,
-              'ada_halaman_berikut': false,
-              'api_error': false,
-              'results': [
-                {'id': 1, 'nama_umum': 'Monstera Cache'},
-              ],
-            }),
-            200,
-          );
-        }
-        return http.Response('Server Error', 500);
-      }),
-      baseUrlOverride: baseUrl,
-    );
+    final session = createMockSession((request) async {
+      if (mode == 'ok') {
+        return http.Response(
+          jsonEncode({
+            'halaman': 1,
+            'ada_halaman_berikut': false,
+            'api_error': false,
+            'results': [
+              {'id': 1, 'nama_umum': 'Monstera Cache'},
+            ],
+          }),
+          200,
+        );
+      }
+      return http.Response('Server Error', 500);
+    });
+    addTearDown(session.close);
 
     final provider = KoleksiProvider(
-      apiClient: apiClient,
+      apiClient: KoleksiApiClient(session),
       cache: KoleksiCache(),
     );
 

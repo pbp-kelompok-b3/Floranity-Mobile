@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:floranity_mobile/akun/account_controller.dart';
+import 'package:floranity_mobile/akun/screens/auth_screen.dart';
 import 'package:floranity_mobile/akun/services/account_api.dart';
+import 'package:floranity_mobile/akun/services/django_session.dart';
 import 'package:floranity_mobile/journal/widgets/journal_page.dart';
 import 'package:floranity_mobile/koleksi/models/spesies.dart';
 import 'package:floranity_mobile/koleksi/models/tanaman.dart';
-import 'package:floranity_mobile/koleksi/providers/koleksi_auth_state.dart';
 import 'package:floranity_mobile/koleksi/providers/koleksi_provider.dart';
 import 'package:floranity_mobile/koleksi/screens/katalog_detail_screen.dart';
 import 'package:floranity_mobile/koleksi/screens/tanaman_detail_screen.dart';
@@ -14,7 +15,6 @@ import 'package:floranity_mobile/koleksi/services/koleksi_api_client.dart';
 import 'package:floranity_mobile/koleksi/services/koleksi_cache.dart';
 import 'package:floranity_mobile/koleksi/theme/koleksi_theme.dart';
 import 'package:floranity_mobile/koleksi/widgets/katalog_tab.dart';
-import 'package:floranity_mobile/koleksi/widgets/koleksi_auth_card.dart';
 import 'package:floranity_mobile/koleksi/widgets/koleksi_route.dart';
 import 'package:floranity_mobile/koleksi/widgets/koleksi_tab.dart';
 import 'package:floranity_mobile/koleksi/widgets/koleksi_ui_helpers.dart';
@@ -23,16 +23,16 @@ import 'package:floranity_mobile/koleksi/widgets/koleksi_ui_helpers.dart';
 class KoleksiPage extends StatefulWidget {
   const KoleksiPage({
     super.key,
+    this.account,
     this.apiClient,
     this.cache,
-    this.authState,
     this.provider,
     this.active = true,
   });
 
+  final AccountController? account;
   final KoleksiApiClient? apiClient;
   final KoleksiCache? cache;
-  final KoleksiAuthState? authState;
   final KoleksiProvider? provider;
   final bool active;
 
@@ -43,13 +43,12 @@ class KoleksiPage extends StatefulWidget {
 class _KoleksiPageState extends State<KoleksiPage>
     with SingleTickerProviderStateMixin {
   late final TabController _tabController;
+  late final AccountController _account;
   late final KoleksiCache _cache;
   late final KoleksiApiClient _apiClient;
-  late final KoleksiAuthState _authState;
   late final KoleksiProvider _provider;
 
-  bool _ownsClient = false;
-  bool _ownsAuthState = false;
+  bool _ownsAccount = false;
   bool _ownsProvider = false;
   int? _accountUserId;
 
@@ -59,50 +58,31 @@ class _KoleksiPageState extends State<KoleksiPage>
     _tabController = TabController(length: 2, vsync: this);
     _tabController.addListener(_handleStateChange);
 
-    final account =
-        widget.authState?.account ??
-        widget.provider?.authState?.account ??
-        (widget.authState == null &&
-                widget.provider == null &&
-                widget.apiClient == null
-            ? context.read<AccountController?>()
-            : null);
+    final resolvedAccount =
+        widget.account ??
+        widget.provider?.account ??
+        context.read<AccountController?>();
+    if (resolvedAccount != null) {
+      _account = resolvedAccount;
+    } else {
+      _account = AccountController(AccountApi(DjangoSession()));
+      _ownsAccount = true;
+    }
+
     _cache =
         widget.cache ??
         widget.provider?.cache ??
         KoleksiCache(
-          accountScope: account == null
-              ? null
-              : () {
-                  final userId = account.profile?.userId;
-                  if (userId == null) return null;
-                  return _cacheAccount(account, userId);
-                },
+          accountScope: () {
+            final userId = _account.profile?.userId;
+            return userId == null ? null : _cacheAccount(userId);
+          },
         );
-    if (widget.apiClient != null) {
-      _apiClient = widget.apiClient!;
-    } else if (widget.provider != null) {
-      _apiClient = widget.provider!.apiClient;
-    } else {
-      _apiClient = KoleksiApiClient(
-        session: account?.api.session,
-        tokenProvider: () => _authState.token,
-      );
-      _ownsClient = true;
-    }
 
-    if (widget.authState != null) {
-      _authState = widget.authState!;
-    } else if (widget.provider?.authState != null) {
-      _authState = widget.provider!.authState!;
-    } else {
-      _authState = KoleksiAuthState(
-        apiClient: _apiClient,
-        cache: _cache,
-        account: account,
-      );
-      _ownsAuthState = true;
-    }
+    _apiClient =
+        widget.apiClient ??
+        widget.provider?.apiClient ??
+        KoleksiApiClient(_account.api.session);
 
     if (widget.provider != null) {
       _provider = widget.provider!;
@@ -110,16 +90,18 @@ class _KoleksiPageState extends State<KoleksiPage>
       _provider = KoleksiProvider(
         apiClient: _apiClient,
         cache: _cache,
-        authState: _authState,
+        account: _account,
       );
       _ownsProvider = true;
     }
 
-    _accountUserId = _authState.account?.profile?.userId;
-    _authState.addListener(_handleAuthChange);
+    _accountUserId = _account.profile?.userId;
+    _account.addListener(_handleAuthChange);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) {
-        _initSession();
+      if (mounted &&
+          _account.profile != null &&
+          _provider.koleksiStatus == KoleksiLoadStatus.idle) {
+        _provider.loadKoleksi();
       }
     });
   }
@@ -130,46 +112,32 @@ class _KoleksiPageState extends State<KoleksiPage>
     }
   }
 
-  String _cacheAccount(AccountController account, int userId) =>
-      '${account.api.session.baseUrl}:$userId';
+  String _cacheAccount(int userId) => '${_account.api.session.baseUrl}:$userId';
 
   void _handleAuthChange() {
     if (!mounted) return;
-    final account = _authState.account;
-    final userId = account?.profile?.userId;
+    final userId = _account.profile?.userId;
     final previous = _accountUserId;
-    if (previous != userId && account != null) {
+    if (previous != userId) {
       _accountUserId = userId;
       if (previous != null) {
-        _cache.clearKoleksi(
-          accountScopeOverride: _cacheAccount(account, previous),
-        );
+        _cache.clearKoleksi(accountScopeOverride: _cacheAccount(previous));
       }
       _provider.clearKoleksiState();
-      if (userId != null) _provider.loadKoleksi();
+      if (userId != null) {
+        _provider.loadKoleksi();
+      }
     }
     _handleStateChange();
-  }
-
-  Future<void> _initSession() async {
-    if (!_authState.isInitialized) {
-      await _authState.restoreSession();
-    }
-    if (!mounted) return;
-    if (_authState.isAuthenticated &&
-        _provider.koleksiStatus == KoleksiLoadStatus.idle) {
-      await _provider.loadKoleksi();
-    }
   }
 
   @override
   void dispose() {
     _tabController.removeListener(_handleStateChange);
     _tabController.dispose();
-    _authState.removeListener(_handleAuthChange);
+    _account.removeListener(_handleAuthChange);
     if (_ownsProvider) _provider.dispose();
-    if (_ownsAuthState) _authState.dispose();
-    if (_ownsClient) _apiClient.close();
+    if (_ownsAccount) _account.dispose();
     super.dispose();
   }
 
@@ -179,53 +147,17 @@ class _KoleksiPageState extends State<KoleksiPage>
       ..showSnackBar(SnackBar(content: Text(message)));
   }
 
-  Future<bool> _ensureAuthenticatedDialog() async {
-    if (_authState.isAuthenticated) {
+  Future<bool> _openAuthScreen() async {
+    if (_account.profile != null) {
       return true;
     }
-
-    final loggedIn = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => Dialog(
-        backgroundColor: Colors.transparent,
-        insetPadding: const EdgeInsets.all(16),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 440),
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                KoleksiAuthCard(
-                  authState: _authState,
-                  isDialog: true,
-                  onLoginSuccess: () async {
-                    if (dialogContext.mounted) {
-                      Navigator.of(dialogContext).pop(true);
-                    }
-                  },
-                ),
-                const SizedBox(height: 8),
-                TextButton(
-                  onPressed: () => Navigator.of(dialogContext).pop(false),
-                  style: TextButton.styleFrom(foregroundColor: Colors.white),
-                  child: const Text('Batal'),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-
-    if (loggedIn == true && mounted) {
-      if (_authState.account == null) await _provider.loadKoleksi();
-      return true;
-    }
-    return false;
+    final loggedIn = await Navigator.of(context)
+        .push<bool>(buildKoleksiRoute(_KoleksiAuthScreen(account: _account)));
+    return (loggedIn == true || _account.profile != null) && mounted;
   }
 
   Future<void> _openCreateTanaman({Spesies? fromSpesies}) async {
-    final ready = await _ensureAuthenticatedDialog();
+    final ready = await _openAuthScreen();
     if (!ready || !mounted) return;
 
     final created = await Navigator.of(context).push<Tanaman>(
@@ -248,6 +180,10 @@ class _KoleksiPageState extends State<KoleksiPage>
   }
 
   Future<Tanaman?> _openEditTanaman(Tanaman current) async {
+    if (current.id <= 0) {
+      _showSnackBar('Tanaman sedang disimpan ke server, tunggu sebentar.');
+      return null;
+    }
     final updated = await Navigator.of(context).push<Tanaman>(
       buildKoleksiRoute(TanamanFormScreen(existingTanaman: current)),
     );
@@ -266,6 +202,10 @@ class _KoleksiPageState extends State<KoleksiPage>
   }
 
   Future<bool> _handleDeleteTanaman(Tanaman target) async {
+    if (target.id <= 0) {
+      _showSnackBar('Tanaman sedang disimpan ke server, tunggu sebentar.');
+      return false;
+    }
     final ok = await _provider.deleteTanaman(target.id);
     if (!mounted) return ok;
     if (ok) {
@@ -277,6 +217,10 @@ class _KoleksiPageState extends State<KoleksiPage>
   }
 
   Future<void> _confirmQuickDelete(Tanaman tanaman) async {
+    if (tanaman.id <= 0) {
+      _showSnackBar('Tanaman sedang disimpan ke server, tunggu sebentar.');
+      return;
+    }
     final confirmed = await showDeleteTanamanDialog(
       context,
       tanaman.namaPanggilan,
@@ -299,7 +243,7 @@ class _KoleksiPageState extends State<KoleksiPage>
               elevation: 0,
             ),
             body: JournalPage(
-              account: _authState.account,
+              account: _account,
               plantId: tanaman.id,
               onEntriesChanged: () => changed = true,
             ),
@@ -307,27 +251,24 @@ class _KoleksiPageState extends State<KoleksiPage>
         ),
       ),
     );
-    if (!changed || !mounted || !_authState.isAuthenticated) return null;
+    if (!changed || !mounted || _account.profile == null) return null;
     await _provider.loadKoleksi();
-    if (!mounted || !_authState.isAuthenticated) return null;
+    if (!mounted || _account.profile == null) return null;
     try {
-      return await _apiClient.fetchTanamanDetail(
-        tanaman.id,
-        token: _authState.token,
-      );
+      return await _apiClient.fetchTanamanDetail(tanaman.id);
     } on KoleksiApiException {
       return null;
     }
   }
 
   Widget _plantSessionPage(Widget page) {
-    final userId = _authState.account?.profile?.userId;
+    final userId = _account.profile?.userId;
     if (userId == null) return page;
     return ListenableBuilder(
-      listenable: _authState,
+      listenable: _account,
       child: page,
       builder: (context, child) {
-        if (userId == _authState.account?.profile?.userId) return child!;
+        if (userId == _account.profile?.userId) return child!;
         return Scaffold(
           appBar: AppBar(title: const Text('Koleksi')),
           body: const Center(child: Text('Silakan masuk kembali.')),
@@ -339,7 +280,7 @@ class _KoleksiPageState extends State<KoleksiPage>
   @override
   void didUpdateWidget(covariant KoleksiPage oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.active && !oldWidget.active && _authState.isAuthenticated) {
+    if (widget.active && !oldWidget.active && _account.profile != null) {
       _provider.loadKoleksi();
     }
   }
@@ -365,6 +306,10 @@ class _KoleksiPageState extends State<KoleksiPage>
   }
 
   Future<void> _openTanamanDetail(Tanaman tanaman) async {
+    if (tanaman.id <= 0) {
+      _showSnackBar('Tanaman sedang disimpan ke server, tunggu sebentar.');
+      return;
+    }
     await Navigator.of(context).push<bool>(
       buildKoleksiRoute(
         _plantSessionPage(
@@ -448,20 +393,25 @@ class _KoleksiPageState extends State<KoleksiPage>
 
   Future<void> _handleLogout() async {
     try {
-      await _authState.logout();
-      if (!mounted) return;
-      if (_authState.account == null) _provider.clearKoleksiState();
-      _showSnackBar('Berhasil keluar dari akun Floranity.');
+      await _account.logout();
+      if (mounted) {
+        _showSnackBar('Berhasil keluar dari akun Floranity.');
+      }
     } on AccountApiException catch (error) {
-      if (mounted) _showSnackBar(error.message);
+      if (mounted) {
+        _showSnackBar(error.message);
+      }
     }
   }
 
   Widget _buildAccountBanner() {
-    final username = _authState.username;
+    final profile = _account.profile;
+    final username = profile?.username?.trim();
     final displayName = (username != null && username.isNotEmpty)
         ? '@$username'
-        : 'Akun Floranity';
+        : (profile?.displayName.trim().isNotEmpty == true
+              ? profile!.displayName
+              : 'Akun Floranity');
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -491,7 +441,7 @@ class _KoleksiPageState extends State<KoleksiPage>
             ),
           ),
           TextButton.icon(
-            onPressed: _authState.isBusy ? null : _handleLogout,
+            onPressed: _account.busy ? null : _handleLogout,
             icon: const Icon(Icons.logout, size: 16),
             label: const Text('Keluar'),
             style: TextButton.styleFrom(
@@ -505,21 +455,10 @@ class _KoleksiPageState extends State<KoleksiPage>
   }
 
   Widget _buildKoleksiTab() {
-    if (!_authState.isInitialized) {
-      return const Center(
-        child: CircularProgressIndicator(color: KoleksiColors.leaf),
-      );
-    }
-
-    if (!_authState.isAuthenticated) {
-      return KoleksiAuthCard(
-        authState: _authState,
-        onLoginSuccess: () async {
-          if (_authState.account == null) await _provider.loadKoleksi();
-          if (mounted) {
-            _showSnackBar('Berhasil masuk. Koleksi dimuat.');
-          }
-        },
+    if (_account.profile == null) {
+      return _KoleksiGuestCard(
+        sessionNotice: _account.sessionNotice,
+        onSignIn: _openAuthScreen,
         onExploreCatalog: () => _tabController.animateTo(1),
       );
     }
@@ -534,13 +473,10 @@ class _KoleksiPageState extends State<KoleksiPage>
 
   @override
   Widget build(BuildContext context) {
-    final canCreate = _tabController.index == 0 && _authState.isAuthenticated;
+    final canCreate = _tabController.index == 0 && _account.profile != null;
 
-    return MultiProvider(
-      providers: [
-        ChangeNotifierProvider<KoleksiAuthState>.value(value: _authState),
-        ChangeNotifierProvider<KoleksiProvider>.value(value: _provider),
-      ],
+    return ChangeNotifierProvider<KoleksiProvider>.value(
+      value: _provider,
       child: Scaffold(
         backgroundColor: KoleksiColors.paper,
         body: Column(
@@ -602,6 +538,164 @@ class _KoleksiPageState extends State<KoleksiPage>
               )
             : null,
       ),
+    );
+  }
+}
+
+class _KoleksiGuestCard extends StatelessWidget {
+  const _KoleksiGuestCard({
+    required this.onSignIn,
+    required this.onExploreCatalog,
+    this.sessionNotice,
+  });
+
+  final String? sessionNotice;
+  final VoidCallback onSignIn;
+  final VoidCallback onExploreCatalog;
+
+  @override
+  Widget build(BuildContext context) {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(16),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 460),
+          child: Container(
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              color: KoleksiColors.surface,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: KoleksiColors.border),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      width: 42,
+                      height: 42,
+                      decoration: BoxDecoration(
+                        color: KoleksiColors.leafLight,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: const Icon(
+                        Icons.yard_outlined,
+                        color: KoleksiColors.leaf,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    const Expanded(
+                      child: Text(
+                        'Masuk untuk kelola koleksimu',
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w700,
+                          color: KoleksiColors.leaf,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                const Text(
+                  'Masuk dengan akun Floranity untuk menyimpan, mengubah, dan merawat daftar tanaman pribadimu. Katalog Spesies tetap dapat dijelajahi tanpa login.',
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    height: 1.4,
+                    color: KoleksiColors.muted,
+                  ),
+                ),
+                if (sessionNotice != null && sessionNotice!.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFDECEB),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: KoleksiColors.danger),
+                    ),
+                    child: Text(
+                      sessionNotice!,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        color: KoleksiColors.danger,
+                      ),
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 16),
+                FilledButton(
+                  onPressed: onSignIn,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: KoleksiColors.leaf,
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                  ),
+                  child: const Text('Masuk'),
+                ),
+                const SizedBox(height: 10),
+                OutlinedButton(
+                  onPressed: onExploreCatalog,
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: KoleksiColors.leaf,
+                    side: const BorderSide(color: KoleksiColors.border),
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                  ),
+                  child: const Text('Jelajahi Katalog Spesies'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _KoleksiAuthScreen extends StatefulWidget {
+  const _KoleksiAuthScreen({required this.account});
+
+  final AccountController account;
+
+  @override
+  State<_KoleksiAuthScreen> createState() => _KoleksiAuthScreenState();
+}
+
+class _KoleksiAuthScreenState extends State<_KoleksiAuthScreen> {
+  bool _popped = false;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.account.addListener(_handleAccountChange);
+  }
+
+  @override
+  void dispose() {
+    widget.account.removeListener(_handleAccountChange);
+    super.dispose();
+  }
+
+  void _handleAccountChange() {
+    if (!_popped && mounted && widget.account.profile != null) {
+      _popped = true;
+      Navigator.of(context).pop(true);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: KoleksiColors.paper,
+      appBar: AppBar(
+        title: const Text('Masuk'),
+        backgroundColor: KoleksiColors.surface,
+        foregroundColor: KoleksiColors.leaf,
+        elevation: 0,
+      ),
+      body: AuthScreen(account: widget.account),
     );
   }
 }
