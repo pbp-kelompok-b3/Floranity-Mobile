@@ -7,6 +7,7 @@ import 'package:floranity_mobile/akun/services/account_api.dart';
 import 'package:floranity_mobile/akun/services/django_session.dart';
 import 'package:floranity_mobile/akun/akun_page.dart';
 import 'package:floranity_mobile/forum/forum_page.dart';
+import 'package:floranity_mobile/forum/services/forum_api.dart';
 import 'package:floranity_mobile/home/screens/landing_page.dart';
 import 'package:floranity_mobile/home/screens/home_page.dart';
 import 'package:floranity_mobile/akun/screens/auth_screen.dart';
@@ -30,39 +31,44 @@ class MyApp extends StatelessWidget {
     return ChangeNotifierProvider(
       create: (_) =>
           AccountController(accountApi ?? AccountApi(DjangoSession())),
-      child: Builder(
-        builder: (context) => MaterialApp(
-          title: 'Floranity',
-          locale: const Locale('id'),
-          supportedLocales: const [Locale('id')],
-          localizationsDelegates: GlobalMaterialLocalizations.delegates,
-          debugShowCheckedModeBanner: false,
-          theme: ThemeData(
-            colorScheme: ColorScheme.fromSeed(
-              seedColor: const Color(0xff244d3b),
+      child: Provider<ForumApiClient>(
+        create: (context) =>
+            ForumApiClient(context.read<AccountController>().api.session),
+        child: Builder(
+          builder: (context) => MaterialApp(
+            title: 'Floranity',
+            locale: const Locale('id'),
+            supportedLocales: const [Locale('id')],
+            localizationsDelegates: GlobalMaterialLocalizations.delegates,
+            debugShowCheckedModeBanner: false,
+            theme: ThemeData(
+              colorScheme: ColorScheme.fromSeed(
+                seedColor: const Color(0xff244d3b),
+              ),
+              fontFamily: 'DM Sans',
+              scaffoldBackgroundColor: KoleksiColors.paper,
+              appBarTheme: const AppBarThemeData(
+                backgroundColor: KoleksiColors.surface,
+                foregroundColor: KoleksiColors.leaf,
+                surfaceTintColor: Colors.transparent,
+              ),
+              useMaterial3: true,
             ),
-            fontFamily: 'DM Sans',
-            scaffoldBackgroundColor: KoleksiColors.paper,
-            appBarTheme: const AppBarThemeData(
-              backgroundColor: KoleksiColors.surface,
-              foregroundColor: KoleksiColors.leaf,
-              surfaceTintColor: Colors.transparent,
-            ),
-            useMaterial3: true,
+            home: const LandingPage(),
+            routes: {'/app': (_) => const MainNavigationPage()},
+            onGenerateRoute: (settings) {
+              final path =
+                  Uri.tryParse(settings.name ?? '')?.pathSegments ?? [];
+              if (path.length != 2 || path.first != 'profil') return null;
+              final userId = int.tryParse(path.last);
+              if (userId == null || userId < 1) return null;
+              final api = context.read<AccountController>().api;
+              return MaterialPageRoute<void>(
+                settings: settings,
+                builder: (_) => PublicProfileScreen(api: api, userId: userId),
+              );
+            },
           ),
-          home: const LandingPage(),
-          routes: {'/app': (_) => const MainNavigationPage()},
-          onGenerateRoute: (settings) {
-            final path = Uri.tryParse(settings.name ?? '')?.pathSegments ?? [];
-            if (path.length != 2 || path.first != 'profil') return null;
-            final userId = int.tryParse(path.last);
-            if (userId == null || userId < 1) return null;
-            final api = context.read<AccountController>().api;
-            return MaterialPageRoute<void>(
-              settings: settings,
-              builder: (_) => PublicProfileScreen(api: api, userId: userId),
-            );
-          },
         ),
       ),
     );
@@ -150,7 +156,10 @@ class _MainNavigationPageState extends State<MainNavigationPage> {
               createRequest: _createLogRequest,
               onOpenAccount: () => _selectTab(3),
             ),
-            ForumPage(onOpenCatalog: () => _openCollection(catalog: true)),
+            ForumPage(
+              active: _selectedIndex == 2,
+              onOpenAccount: () => _selectTab(3),
+            ),
             const AkunPage(),
             SchedulePage(
               active: _selectedIndex == 4,
