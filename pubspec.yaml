@@ -34,6 +34,12 @@ dependencies:
   # The following adds the Cupertino Icons font to your application.
   # Use with the CupertinoIcons class for iOS style icons.
   cupertino_icons: ^1.0.8
+  http: ^1.6.0
+  provider: ^6.1.5+1
+  json_annotation: ^4.12.0
+  shared_preferences: ^2.3.0
+  file_picker: ^13.4.0
+  flutter_svg: ^2.5.0
 
 dev_dependencies:
   flutter_test:
@@ -45,6 +51,8 @@ dev_dependencies:
   # package. See that file for information about deactivating specific lint
   # rules and activating additional ones.
   flutter_lints: ^6.0.0
+  build_runner: ^2.17.1
+  json_serializable: ^6.15.2
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
@@ -57,6 +65,7 @@ flutter:
   # the material Icons class.
   uses-material-design: true
   assets:
+    - assets/images/plant.svg
     - assets/landing/floranity.png
     - assets/landing/logo_title.png
     - assets/landing/monstera.jpg
@@ -69,6 +78,12 @@ flutter:
     - family: DM Sans
       fonts:
         - asset: assets/landing/DMSans.ttf
+    - family: Gidole
+      fonts:
+        - asset: assets/fonts/Gidole-Regular.ttf
+    - family: Doppio One
+      fonts:
+        - asset: assets/fonts/DoppioOne-Regular.ttf
 
   # To add assets to your application, add an assets section, like this:
   # assets:

@@ -1,8 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:floranity_mobile/akun/account_controller.dart';
+import 'package:floranity_mobile/akun/screens/profile_screen.dart';
+import 'package:floranity_mobile/akun/services/account_api.dart';
+import 'package:floranity_mobile/akun/services/django_session.dart';
 import 'package:floranity_mobile/akun/akun_page.dart';
 import 'package:floranity_mobile/forum/forum_page.dart';
 import 'package:floranity_mobile/home/landing_page.dart';
-import 'package:floranity_mobile/journal/journal_page.dart';
+import 'package:floranity_mobile/journal/widgets/journal_page.dart';
 import 'package:floranity_mobile/koleksi/koleksi_page.dart';
 
 void main() {
@@ -10,25 +15,46 @@ void main() {
 }
 
 class MyApp extends StatelessWidget {
-  const MyApp({super.key});
+  const MyApp({super.key, this.accountApi});
+
+  final AccountApi? accountApi;
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Floranity',
-      debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xff244d3b)),
-        fontFamily: 'DM Sans',
-        navigationBarTheme: const NavigationBarThemeData(
-          backgroundColor: Color(0xfffbfcf8),
-          indicatorColor: Color(0xffdfeccf),
-          height: 68,
+    return ChangeNotifierProvider(
+      create: (_) =>
+          AccountController(accountApi ?? AccountApi(DjangoSession())),
+      child: Builder(
+        builder: (context) => MaterialApp(
+          title: 'Floranity',
+          debugShowCheckedModeBanner: false,
+          theme: ThemeData(
+            colorScheme: ColorScheme.fromSeed(
+              seedColor: const Color(0xff244d3b),
+            ),
+            fontFamily: 'DM Sans',
+            navigationBarTheme: const NavigationBarThemeData(
+              backgroundColor: Color(0xfffbfcf8),
+              indicatorColor: Color(0xffdfeccf),
+              height: 68,
+            ),
+            useMaterial3: true,
+          ),
+          home: const LandingPage(),
+          routes: {'/app': (_) => const MainNavigationPage()},
+          onGenerateRoute: (settings) {
+            final path = Uri.tryParse(settings.name ?? '')?.pathSegments ?? [];
+            if (path.length != 2 || path.first != 'profil') return null;
+            final userId = int.tryParse(path.last);
+            if (userId == null || userId < 1) return null;
+            final api = context.read<AccountController>().api;
+            return MaterialPageRoute<void>(
+              settings: settings,
+              builder: (_) => PublicProfileScreen(api: api, userId: userId),
+            );
+          },
         ),
-        useMaterial3: true,
       ),
-      home: const LandingPage(),
-      routes: {'/app': (context) => const MainNavigationPage()},
     );
   }
 }
@@ -53,19 +79,27 @@ class _MainNavigationPageState extends State<MainNavigationPage> {
     _selectedIndex = widget.initialIndex;
   }
 
-  void _selectTab(int index) => setState(() => _selectedIndex = index);
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: Text(_titles[_selectedIndex])),
       body: IndexedStack(
         index: _selectedIndex,
-        children: const [KoleksiPage(), JournalPage(), ForumPage(), AkunPage()],
+        children: [
+          KoleksiPage(active: _selectedIndex == 0),
+          JournalPage(active: _selectedIndex == 1),
+          const ForumPage(),
+          const AkunPage(),
+        ],
       ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _selectedIndex,
-        onDestinationSelected: _selectTab,
+        onDestinationSelected: (int index) {
+          FocusManager.instance.primaryFocus?.unfocus();
+          setState(() {
+            _selectedIndex = index;
+          });
+        },
         destinations: const [
           NavigationDestination(
             icon: Icon(Icons.local_florist_outlined),
