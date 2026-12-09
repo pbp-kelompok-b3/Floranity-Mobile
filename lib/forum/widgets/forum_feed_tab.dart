@@ -3,6 +3,7 @@ import 'package:floranity_mobile/forum/forum_page.dart';
 import 'package:floranity_mobile/forum/data_model/post.dart';
 import 'package:floranity_mobile/forum/services/forum_api.dart';
 import 'package:floranity_mobile/forum/widgets/forum_post.dart';
+import 'package:floranity_mobile/forum/services/auth_state.dart';
 import 'package:provider/provider.dart';
 
 class ForumFeedTab extends StatefulWidget {
@@ -15,25 +16,33 @@ class ForumFeedTab extends StatefulWidget {
 }
 
 class _ForumFeedTabState extends State<ForumFeedTab> {
-  late Future<List<Post>> _posts;
+  Future<List<Post>>? _posts;
+
+  late bool userOnly;
+  late bool bookmarkedOnly;
+  late bool likedOnly;
+
+  bool get requiredLoggedIn => userOnly || bookmarkedOnly | likedOnly;
 
   @override
   void initState() {
     super.initState();
 
-    final bool userOnly = widget.type == ForumFeedType.myPost;
-    final bool bookmarkedOnly = widget.type == ForumFeedType.bookmarkedPost;
-    final bool likedOnly = widget.type == ForumFeedType.likedPost;
-    
-    _posts = context.read<ForumApiClient>().getPosts(userOnly: userOnly, bookmarkedOnly: bookmarkedOnly, likedOnly: likedOnly);
+    userOnly = widget.type == ForumFeedType.myPost;
+    bookmarkedOnly = widget.type == ForumFeedType.bookmarkedPost;
+    likedOnly = widget.type == ForumFeedType.likedPost;
+  }
+
+  Future<List<Post>> _fetch() {
+    return context.read<ForumApiClient>().getPosts(
+      userOnly: userOnly,
+      bookmarkedOnly: bookmarkedOnly,
+      likedOnly: likedOnly 
+    );
   }
 
   Future<void> _reload() async {
-    final bool userOnly = widget.type == ForumFeedType.myPost;
-    final bool bookmarkedOnly = widget.type == ForumFeedType.bookmarkedPost;
-    final bool likedOnly = widget.type == ForumFeedType.likedPost;
-    
-    final future = context.read<ForumApiClient>().getPosts(userOnly: userOnly, bookmarkedOnly: bookmarkedOnly, likedOnly: likedOnly); 
+    final future = _fetch(); 
 
     setState(() {
       _posts = future;
@@ -44,6 +53,14 @@ class _ForumFeedTabState extends State<ForumFeedTab> {
 
   @override
   Widget build(BuildContext context) {
+    bool isLoggedIn = context.watch<AuthState>().isLoggedIn;
+
+    if (requiredLoggedIn && !isLoggedIn) {
+      return const SizedBox.shrink();
+    }
+
+    _posts = _posts ?? _fetch();
+
     return FutureBuilder(
       future: _posts, 
       builder: (context, snapshot) {
@@ -59,7 +76,7 @@ class _ForumFeedTabState extends State<ForumFeedTab> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    'Gagal untuk memuat post: ${snapshot.error}',
+                    'Gagal untuk memuat post: \n${snapshot.error}',
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 12),

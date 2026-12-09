@@ -7,10 +7,10 @@ class Comment {
   const Comment({
     this.userId,
     this.userUsername,
-    required this.commentId,
+    this.commentId,
+    this.createdAt,
+    this.commentedAtPost,
     required this.commentBody,
-    required this.commentedAtPost,
-    required this.createdAt
   });
 
   factory Comment.fromJson(Map<String, dynamic> json) => _$CommentFromJson(json);
@@ -22,13 +22,13 @@ class Comment {
   final String? userUsername;
 
   @JsonKey(includeToJson: false)
-  final DateTime createdAt;
+  final DateTime? createdAt;
 
   @JsonKey(name: "id", includeToJson: false)
-  final String commentId;
+  final String? commentId;
 
-  @JsonKey(name: "commented_at" ,includeToJson: false)
-  final String commentedAtPost;
+  @JsonKey(name: "commented_at", includeToJson: false)
+  final String? commentedAtPost;
 
   final String commentBody;
 

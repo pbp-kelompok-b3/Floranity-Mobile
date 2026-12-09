@@ -16,6 +16,93 @@ class ForumApiClient {
 
   Uri _uri(String path) => Uri.parse("$_baseUrl$path");
 
+  final Map<String, String> _cookies = {};
+
+  Map<String, String> _setHeaders({bool json = false, bool csrf = false}) => {
+    'Accept': 'application/json',
+    if (json) 'Content-Type' : 'application/json; charset=UTF-8',
+    if (_cookies.isNotEmpty)
+      'Cookie': _cookies.entries.map((e) => '${e.key}=${e.value}').join('; '),
+    if (csrf && _cookies['csrftoken'] != null) 
+      'X-CSRFToken' : _cookies['csrftoken']!,
+  };
+
+  void _storeCookies(http.Response response) {
+    final raw = response.headers['set-cookie'];
+    if (raw == null) return;
+    for (final m in RegExp(r'(csrftoken|sessionid)=([^;,\s]*)').allMatches(raw)) {
+      final name = m.group(1)!;
+      final value = m.group(2)!;
+      if (value.isEmpty || value == '""') {
+        _cookies.remove(name); // cookie dihapus oleh server
+      } else {
+        _cookies[name] = value;
+      }
+    }
+  }
+
+  void _ensureSuccess(http.Response response) {
+    if (response.statusCode >= 200 && response.statusCode < 300) {
+      return;
+    }
+    throw ApiException(statusCode: response.statusCode, message: response.body);
+  }
+
+  Future<void> _ensureCsrfAvailable() async {
+    if (_cookies.containsKey('csrftoken')) return;
+    final response = await _client.get(
+      _uri("api/v1/akun/csrf/"),
+      headers: _setHeaders()
+    );
+    _ensureSuccess(response);
+    _storeCookies(response);
+  }
+
+  // ---------------------------------
+  // API Connection for Authentication
+  // ---------------------------------
+  Future<void> logout() async {
+    final response = await _client.post(
+      _uri("api/v1/akun/logout/"),
+      headers: _setHeaders()
+    );
+    _ensureSuccess(response);
+    _cookies.clear();
+    _storeCookies(response);
+  }
+
+  Future<Map<String, dynamic>> login(String username, String password) async {
+    await _ensureCsrfAvailable();
+    final response = await _client.post(
+      _uri("api/v1/akun/login/"),
+      headers: _setHeaders(json: true, csrf: true),
+      body: jsonEncode({
+        'username' : username, 
+        'password' : password    
+      })
+    );
+
+    _ensureSuccess(response);
+    final decoded = jsonDecode(response.body) as Map<String, dynamic>;
+    return decoded;
+  }
+
+  Future<Map<String, dynamic>> register(String username, String password) async {
+    await _ensureCsrfAvailable();
+    final response = await _client.post(
+      _uri("api/v1/akun/login/"),
+      headers: _setHeaders(json: true, csrf: true),
+      body: jsonEncode({
+        'username' : username, 
+        'password' : password    
+      })
+    );
+
+    _ensureSuccess(response);
+    final decoded = jsonDecode(response.body) as Map<String, dynamic>;
+    return decoded;
+  }
+
   // ----------------------------
   // API Connection for Post Data
   // ----------------------------
@@ -33,7 +120,7 @@ class ForumApiClient {
 
     final response = await _client.get(
       _uri(path),
-      headers: const {'Accept': 'application/json'},
+      headers: _setHeaders(),
     );
 
     _ensureSuccess(response);
@@ -47,7 +134,7 @@ class ForumApiClient {
   Future<Post> getPostDetails({required String postId}) async {
     final response = await _client.get(
       _uri("api/v1/post/$postId/"),
-      headers: {'Accept': 'application/json'}
+      headers: _setHeaders()
     );
 
     _ensureSuccess(response);
@@ -62,11 +149,7 @@ class ForumApiClient {
   ) async {
     final response = await _client.post(
       _uri("api/v1/posts/"),
-      headers: const {
-        'Accept' : 'application/json',
-        'Content-Type' : 'application/json; charset=UTF-8',
-        // 'Authorization' : 'Token $token'
-      },
+      headers: _setHeaders(json: true, csrf: true),
       body: jsonEncode(post.toJson())
     );
 
@@ -85,11 +168,7 @@ class ForumApiClient {
   ) async {
     final response = await _client.post(
       _uri("api/v1/post/$postId"),
-      headers: const {
-        'Accept' : 'application/json',
-        'Content-Type' : 'application/json; charset=UTF-8',
-        // 'Authorization' : 'Token $token'
-      },
+      headers: _setHeaders(json: true, csrf: true),
       body: jsonEncode(post.toJson())
     );
 
@@ -101,7 +180,8 @@ class ForumApiClient {
 
   Future<void> deletePost(String postId) async {
     final response = await _client.delete(
-      _uri("api/v1/post/$postId")
+      _uri("api/v1/post/$postId"),
+      headers: _setHeaders()
     );
 
     _ensureSuccess(response);
@@ -109,7 +189,8 @@ class ForumApiClient {
   
   Future<void> likePost(String postId) async {
     final response = await _client.post(
-      _uri("api/v1/post/$postId/like")
+      _uri("api/v1/post/$postId/like"),
+      headers: _setHeaders()
     );
 
     _ensureSuccess(response);
@@ -117,7 +198,8 @@ class ForumApiClient {
 
   Future<void> bookmarkPost(String postId) async {
     final response = await _client.post(
-      _uri("api/v1/post/$postId/bookmark")
+      _uri("api/v1/post/$postId/bookmark"),
+      headers: _setHeaders()
     );
 
     _ensureSuccess(response);
@@ -130,7 +212,7 @@ class ForumApiClient {
   Future<List<Comment>> getComments(String postId) async {
     final response = await _client.get(
       _uri("api/v1/comments/$postId/"),
-      headers: const {'Accept' : 'application/json'}
+     headers: _setHeaders()
     );
 
     _ensureSuccess(response);
@@ -144,10 +226,7 @@ class ForumApiClient {
   Future<Comment> createComment(String postId, Comment comment) async {
     final response = await _client.post(
       _uri("api/v1/comments/$postId/"),
-      headers: const {
-        'Accept' : 'application/json',
-        'Content-Type' : 'application/json; charset=UTF-8',
-      },
+      headers: _setHeaders(json: true, csrf: true),
       body: jsonEncode(comment.toJson())
     );
 
@@ -160,10 +239,7 @@ class ForumApiClient {
   Future<Comment> editComment(String commentId, Comment comment) async {
     final response = await _client.put(
       _uri("api/v1/comment/$commentId/"),
-      headers: const {
-        'Accept' : 'application/json',
-        'Content-Type' : 'application/json; charset=UTF-8',
-      },
+      headers: _setHeaders(json: true, csrf: true),
       body: jsonEncode(comment.toJson())
     );
 
@@ -175,17 +251,11 @@ class ForumApiClient {
 
   Future<void> deleteComment(String commentId) async {
     final response = await _client.delete(
-      _uri("api/v1/comment/$commentId/")
+      _uri("api/v1/comment/$commentId/"),
+      headers: _setHeaders()
     );
 
     _ensureSuccess(response);
-  }
-
-  void _ensureSuccess(http.Response response) {
-    if (response.statusCode >= 200 && response.statusCode < 300) {
-      return;
-    }
-    throw ApiException(statusCode: response.statusCode, message: response.body);
   }
 }
 

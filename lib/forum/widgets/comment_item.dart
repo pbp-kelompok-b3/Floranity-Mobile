@@ -28,7 +28,7 @@ class CommentItem extends StatelessWidget {
             SizedBox(width: 5.0,),
 
             Text(
-              DateFormat('dd-MM-yyyy HH:mm').format(_comment.createdAt),
+              DateFormat('dd-MM-yyyy HH:mm').format(_comment.createdAt!),
               style: TextStyle(
                   fontWeight: .w500
               ),

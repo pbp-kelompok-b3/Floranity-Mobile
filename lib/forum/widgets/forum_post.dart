@@ -1,7 +1,11 @@
+import 'package:floranity_mobile/forum/services/auth_state.dart';
+import 'package:floranity_mobile/forum/services/forum_api.dart';
+import 'package:floranity_mobile/forum/widgets/login_popup.dart';
 import 'package:intl/intl.dart';
 import 'package:flutter/material.dart';
 import 'package:floranity_mobile/forum/data_model/post.dart';
 import 'package:floranity_mobile/forum/widgets/comment_section.dart';
+import 'package:provider/provider.dart';
 
 class ForumPost extends StatefulWidget {
   const ForumPost({super.key, required this.post});
@@ -16,6 +20,44 @@ class _ForumPostState extends State<ForumPost> {
   late bool _userLikedPost;
   late bool _userBookmarkedPost;
 
+  void _buttonInteracted(bool loggedIn, {bool like = false, bool bookmark = false}) async {
+    if (!loggedIn) {
+      showLoginPopup(context);
+    } else {
+      if (like) {
+        try {
+          await context.read<ForumApiClient>().likePost(_post.postId);
+
+          if (!mounted) return;
+          setState(() {
+            _userLikedPost = !_userLikedPost;
+          });
+        } on ApiException {
+          ScaffoldMessenger.of(context)
+            ..hideCurrentSnackBar()
+            ..showSnackBar(
+              SnackBar(content: Text("Aksi gagal dilakukan"))
+            );
+        }
+      } else if (bookmark) {
+        try {
+          await context.read<ForumApiClient>().bookmarkPost(_post.postId);
+
+          if (!mounted) return;
+          setState(() {
+            _userLikedPost = !_userLikedPost;
+          });
+        } on ApiException {
+          ScaffoldMessenger.of(context)
+            ..hideCurrentSnackBar()
+            ..showSnackBar(
+              SnackBar(content: Text("Aksi gagal dilakukan"))
+            );
+        }
+      }
+    }
+  }
+
   @override
   void initState() {
     super.initState();
@@ -26,6 +68,8 @@ class _ForumPostState extends State<ForumPost> {
 
   @override
   Widget build(BuildContext context) {
+    bool loggedIn = context.watch<AuthState>().isLoggedIn;
+
     return Card(
       child: Padding(
         padding: EdgeInsets.all(16.0),
@@ -83,25 +127,10 @@ class _ForumPostState extends State<ForumPost> {
               children: [
                 Row(
                   children: [
-                    if (_userLikedPost) 
                       IconButton(
-                        onPressed:() => setState(() {
-                          _userLikedPost = !_userLikedPost;
-                        }),
-                        icon: Icon(
-                          Icons.favorite,
-                          color: Color.fromARGB(255, 193, 0, 0),
-                        )
-                      )
-                    else
-                      IconButton(
-                        onPressed:() => setState(() {
-                          _userLikedPost = !_userLikedPost;
-                        }),
-                        icon: Icon(
-                          Icons.favorite_border,
-                          color: Color.fromARGB(255, 193, 0, 0),
-                        )
+                        onPressed:() => _buttonInteracted(loggedIn, like: true), 
+                        icon: Icon(_userLikedPost ? Icons.favorite : Icons.favorite_outline),
+                        color: Color.fromARGB(255, 193, 0, 0),
                       ),
 
                       Text("${_post.likesCount}")                  
@@ -120,29 +149,10 @@ class _ForumPostState extends State<ForumPost> {
 
                 SizedBox(width: 16.0),
 
-                Row(
-                  children: [
-                    if (_userBookmarkedPost) 
-                      IconButton(
-                        onPressed:() => setState(() {
-                          _userBookmarkedPost = !_userBookmarkedPost;
-                        }),
-                        icon: Icon(
-                          Icons.bookmark,
-                          color: Color.fromARGB(255, 48, 48, 48),
-                        )
-                      )
-                    else
-                      IconButton(
-                        onPressed:() => setState(() {
-                          _userBookmarkedPost = !_userBookmarkedPost;
-                        }),
-                        icon: Icon(
-                          Icons.bookmark_outline,
-                          color: Color.fromARGB(255, 48, 48,48),
-                        )
-                      ),
-                  ],
+                IconButton(
+                  onPressed:() => _buttonInteracted(loggedIn, bookmark: true), 
+                  icon: Icon(_userBookmarkedPost ? Icons.bookmark : Icons.bookmark_border),
+                  color: Color.fromARGB(255, 48, 48, 48),
                 ),
               ],
             )
@@ -151,5 +161,4 @@ class _ForumPostState extends State<ForumPost> {
       ) 
     );
   }
-  
 }

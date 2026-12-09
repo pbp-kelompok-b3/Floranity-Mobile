@@ -1,4 +1,6 @@
+import 'package:floranity_mobile/forum/services/auth_state.dart';
 import 'package:floranity_mobile/forum/services/forum_api.dart';
+import 'package:floranity_mobile/forum/widgets/login_popup.dart';
 import 'package:flutter/material.dart';
 import 'package:floranity_mobile/forum/data_model/post.dart';
 import 'package:floranity_mobile/forum/data_model/comment.dart';
@@ -27,6 +29,27 @@ class CommentSection extends StatefulWidget {
 
 class _CommentSectionState extends State<CommentSection> {
   late Future<List<Comment>> _comments;
+  final _commentController = TextEditingController();
+
+  void _sendComment(bool loggedIn) async {
+    if (!loggedIn) {
+      showLoginPopup(context);
+    } else {
+      try {
+        Comment newComment = Comment(commentBody: _commentController.text);
+        await context.read<ForumApiClient>().createComment(widget._post.postId, newComment);
+
+        if (!mounted) return;
+        _reload();
+      } on ApiException {
+        ScaffoldMessenger.of(context)
+            ..hideCurrentSnackBar()
+            ..showSnackBar(
+              SnackBar(content: Text("Komentar gagal terkirim"))
+            );
+      }
+    }
+  }
 
   @override
   void initState() {
@@ -46,6 +69,8 @@ class _CommentSectionState extends State<CommentSection> {
 
   @override
   Widget build(BuildContext context) {
+    bool loggedIn = context.watch<AuthState>().isLoggedIn;
+
     return DraggableScrollableSheet(
       initialChildSize: 0.65,
       minChildSize: 0.4,
@@ -154,34 +179,35 @@ class _CommentSectionState extends State<CommentSection> {
                 top: false,
                 child: Padding(
                   padding: const EdgeInsets.all(12),
-                  child: Row(
-                    children: [
-                      const CircleAvatar(
-                        radius: 18,
-                        child: Icon(Icons.person, size: 20),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: TextField(
-                          decoration: InputDecoration(
-                            hintText: "Beri komentar...",
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(25),
+                  child: Form(
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: TextFormField(
+                            decoration: InputDecoration(
+                              hintText: "Beri komentar...",
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(25),
+                              ),
+                              contentPadding:
+                                  const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 10,
+                              ),
                             ),
-                            contentPadding:
-                                const EdgeInsets.symmetric(
-                              horizontal: 16,
-                              vertical: 10,
-                            ),
+                            validator: (value) => 
+                              (value == null || value.trim().isEmpty) 
+                                ? "Komentar tidak boleh kosong." 
+                                : null
                           ),
                         ),
-                      ),
-                      IconButton(
-                        onPressed: () {},
-                        icon: const Icon(Icons.send),
-                      ),
-                    ],
-                  ),
+                        IconButton(
+                          onPressed: () => _sendComment(loggedIn),
+                          icon: const Icon(Icons.send),
+                        ),
+                      ],
+                    ),
+                  ) 
                 ),
               ),
             ],
