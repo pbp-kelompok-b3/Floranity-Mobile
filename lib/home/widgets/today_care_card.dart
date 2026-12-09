@@ -60,7 +60,13 @@ class TodayCareCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 8),
-          Text(message, style: const TextStyle(color: HomeTheme.onFeatured)),
+          Semantics(
+            liveRegion: true,
+            child: Text(
+              message,
+              style: const TextStyle(color: HomeTheme.onFeatured),
+            ),
+          ),
           for (final entry in pending.take(2))
             ListTile(
               dense: true,
@@ -91,7 +97,7 @@ class TodayCareCard extends StatelessWidget {
                   backgroundColor: HomeTheme.sage,
                   foregroundColor: KoleksiColors.leafDark,
                 ),
-                child: const Text('Catat Log'),
+                child: const Text('Catat perawatan'),
               ),
               TextButton(
                 onPressed: onSchedule,

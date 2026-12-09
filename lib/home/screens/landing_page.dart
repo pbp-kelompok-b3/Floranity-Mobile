@@ -88,35 +88,30 @@ class _LandingPageState extends State<LandingPage> {
                       currentIndex: _currentPage,
                       activeColor: _leaf,
                       inactiveColor: const Color(0x28244D3B),
-                      onSelect: _goToPage,
                     ),
                     SizedBox(height: isShortScreen ? 2 : 6),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        IgnorePointer(
-                          ignoring: _currentPage == 0,
-                          child: ExcludeSemantics(
-                            excluding: _currentPage == 0,
-                            child: AnimatedOpacity(
-                              opacity: _currentPage == 0 ? 0.0 : 1.0,
-                              duration: const Duration(milliseconds: 240),
-                              curve: Curves.easeOut,
-                              child: AnimatedSlide(
-                                offset: _currentPage == 0
-                                    ? const Offset(-0.08, 0)
-                                    : Offset.zero,
-                                duration: const Duration(milliseconds: 260),
-                                curve: Curves.easeOutCubic,
-                                child: Image.asset(
-                                  'assets/landing/floranity.png',
-                                  height: 24,
-                                  semanticLabel: _currentPage > 0
-                                      ? 'Floranity'
-                                      : null,
+                        Expanded(
+                          child: Row(
+                            children: [
+                              if (_currentPage > 0) ...[
+                                IconButton(
+                                  tooltip: 'Halaman sebelumnya',
+                                  color: _leaf,
+                                  onPressed: () => _goToPage(_currentPage - 1),
+                                  icon: const Icon(Icons.arrow_back_rounded),
                                 ),
-                              ),
-                            ),
+                                Flexible(
+                                  child: Image.asset(
+                                    'assets/landing/floranity.png',
+                                    height: 24,
+                                    semanticLabel: 'Floranity',
+                                  ),
+                                ),
+                              ],
+                            ],
                           ),
                         ),
                         TextButton(
@@ -127,11 +122,10 @@ class _LandingPageState extends State<LandingPage> {
                               horizontal: 10,
                               vertical: 6,
                             ),
-                            minimumSize: const Size(0, 36),
-                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            minimumSize: const Size(0, 48),
                           ),
                           child: const Text(
-                            'Sign in',
+                            'Masuk',
                             style: TextStyle(
                               fontSize: 14.5,
                               fontWeight: FontWeight.w600,
@@ -193,10 +187,12 @@ class _LandingPageState extends State<LandingPage> {
                     Row(
                       children: [
                         Expanded(
-                          child: SizedBox(
-                            height: 52,
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(minHeight: 52),
                             child: FilledButton(
-                              onPressed: () => _enterApp(initialTab: MainNavigationPage.homeIndex),
+                              onPressed: () => _enterApp(
+                                initialTab: MainNavigationPage.homeIndex,
+                              ),
                               style: FilledButton.styleFrom(
                                 backgroundColor: _leaf,
                                 foregroundColor: Colors.white,
@@ -205,9 +201,8 @@ class _LandingPageState extends State<LandingPage> {
                                 ),
                               ),
                               child: const Text(
-                                'Start your plant Journey',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
+                                'Buka Floranity',
+                                textAlign: TextAlign.center,
                                 style: TextStyle(
                                   fontSize: 15.5,
                                   fontWeight: FontWeight.w600,
@@ -246,7 +241,7 @@ class _LandingPageState extends State<LandingPage> {
                                         ),
                                       ),
                                       child: const Tooltip(
-                                        message: 'Next slide',
+                                        message: 'Halaman berikutnya',
                                         child: Icon(
                                           Icons.arrow_forward_rounded,
                                           size: 20,
@@ -275,47 +270,35 @@ class _SegmentedProgressBar extends StatelessWidget {
     required this.currentIndex,
     required this.activeColor,
     required this.inactiveColor,
-    required this.onSelect,
   });
 
   final int count;
   final int currentIndex;
   final Color activeColor;
   final Color inactiveColor;
-  final ValueChanged<int> onSelect;
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      children: [
-        for (var i = 0; i < count; i++) ...[
-          if (i > 0) const SizedBox(width: 8),
-          Expanded(
-            child: GestureDetector(
-              onTap: () => onSelect(i),
-              behavior: HitTestBehavior.opaque,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 8),
-                child: ClipRRect(
+    return Semantics(
+      label: 'Halaman ${currentIndex + 1} dari $count',
+      liveRegion: true,
+      child: Row(
+        children: [
+          for (var i = 0; i < count; i++) ...[
+            if (i > 0) const SizedBox(width: 8),
+            Expanded(
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 280),
+                height: 3,
+                decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(99),
-                  child: Container(
-                    height: 3,
-                    color: inactiveColor,
-                    alignment: Alignment.centerLeft,
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 280),
-                      curve: Curves.easeOutCubic,
-                      width: i <= currentIndex ? 500 : 0,
-                      height: 3,
-                      color: activeColor,
-                    ),
-                  ),
+                  color: i <= currentIndex ? activeColor : inactiveColor,
                 ),
               ),
             ),
-          ),
+          ],
         ],
-      ],
+      ),
     );
   }
 }
@@ -406,11 +389,11 @@ class _WelcomeSlide extends StatelessWidget {
                         ),
                         children: const [
                           TextSpan(
-                            text: 'Precise care.\n',
+                            text: 'Rawat tanaman.\n',
                             style: TextStyle(color: _LandingPageState._leaf),
                           ),
                           TextSpan(
-                            text: 'Effortless growth.',
+                            text: 'Lihat ia tumbuh.',
                             style: TextStyle(
                               color: _LandingPageState._leafAccent,
                             ),
@@ -424,7 +407,7 @@ class _WelcomeSlide extends StatelessWidget {
                   ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 265),
                     child: Text(
-                      'Plant care that adapts to the weather, with a community to help you grow.',
+                      'Sesuaikan perawatan tanaman dengan cuaca setempat.',
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: isCompact ? 13.5 : 14.5,
@@ -465,7 +448,7 @@ class _CollectionSlide extends StatelessWidget {
                     Semantics(
                       header: true,
                       child: Text(
-                        'Your little jungle.\nAll in one place.',
+                        'Kebun kecilmu\ndalam satu koleksi.',
                         style: TextStyle(
                           fontFamily: 'Manrope',
                           fontSize: isCompact ? 24 : 30,
@@ -479,7 +462,7 @@ class _CollectionSlide extends StatelessWidget {
                     ),
                     SizedBox(height: isCompact ? 6 : 10),
                     Text(
-                      'Keep your plants, care history and growing notes together.',
+                      'Simpan tanaman dan riwayat perawatannya di satu tempat.',
                       style: TextStyle(
                         fontSize: isCompact ? 13.5 : 14.5,
                         height: 1.45,
@@ -511,21 +494,28 @@ class _CollectionSlide extends StatelessWidget {
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: const [
-                              Text(
-                                'My collection',
-                                style: TextStyle(
-                                  fontFamily: 'Manrope',
-                                  fontSize: 14.5,
-                                  fontWeight: FontWeight.w700,
-                                  color: _LandingPageState._leaf,
-                                  fontVariations: [FontVariation('wght', 700)],
+                              Flexible(
+                                child: Text(
+                                  'Koleksi saya',
+                                  style: TextStyle(
+                                    fontFamily: 'Manrope',
+                                    fontSize: 14.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: _LandingPageState._leaf,
+                                    fontVariations: [
+                                      FontVariation('wght', 700),
+                                    ],
+                                  ),
                                 ),
                               ),
-                              Text(
-                                '8 plants',
-                                style: TextStyle(
-                                  fontSize: 12.5,
-                                  color: _LandingPageState._muted,
+                              SizedBox(width: 8),
+                              Flexible(
+                                child: Text(
+                                  '8 tanaman',
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    color: _LandingPageState._muted,
+                                  ),
                                 ),
                               ),
                             ],
@@ -554,7 +544,7 @@ class _CollectionSlide extends StatelessWidget {
                                 borderRadius: BorderRadius.circular(99),
                               ),
                               child: const Text(
-                                'Water today',
+                                'Siram hari ini',
                                 style: TextStyle(
                                   fontSize: 11.5,
                                   fontWeight: FontWeight.w600,
@@ -568,19 +558,19 @@ class _CollectionSlide extends StatelessWidget {
                           const _CollectionPreviewRow(
                             topBarWidth: 104,
                             bottomBarWidth: 144,
-                            trailingLabel: 'Indoor',
+                            trailingLabel: 'Dalam ruang',
                           ),
                           const _PreviewDivider(),
                           const _CollectionPreviewRow(
                             topBarWidth: 74,
                             bottomBarWidth: 120,
-                            trailingLabel: 'Terrace',
+                            trailingLabel: 'Teras',
                           ),
                           const _PreviewDivider(),
                           const _CollectionPreviewRow(
                             topBarWidth: 68,
                             bottomBarWidth: 108,
-                            trailingLabel: 'Balcony',
+                            trailingLabel: 'Balkon',
                           ),
                         ],
                       ),
@@ -601,7 +591,7 @@ class _CollectionSlide extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           const Text(
-                            'Journal · 20 Nov 2026',
+                            'Contoh jurnal · 20 Nov 2026',
                             style: TextStyle(
                               fontSize: 12,
                               color: _LandingPageState._muted,
@@ -609,7 +599,7 @@ class _CollectionSlide extends StatelessWidget {
                           ),
                           const SizedBox(height: 5),
                           Text(
-                            'A new leaf starts to open, healthy and bright green.',
+                            'Daun baru mulai terbuka. Warnanya hijau cerah.',
                             style: TextStyle(
                               fontFamily: 'Manrope',
                               fontSize: isCompact ? 14.5 : 15.5,
@@ -667,13 +657,15 @@ class _CollectionPreviewRow extends StatelessWidget {
         ),
         const SizedBox(width: 10),
         if (trailing != null)
-          trailing!
+          Flexible(child: trailing!)
         else if (trailingLabel != null)
-          Text(
-            trailingLabel!,
-            style: const TextStyle(
-              fontSize: 12,
-              color: _LandingPageState._muted,
+          Flexible(
+            child: Text(
+              trailingLabel!,
+              style: const TextStyle(
+                fontSize: 12,
+                color: _LandingPageState._muted,
+              ),
             ),
           ),
       ],
@@ -725,7 +717,66 @@ class _GetStartedSlide extends StatelessWidget {
         final isCompact = constraints.maxHeight < 460;
         final photoHeight = (constraints.maxHeight * (isCompact ? 0.42 : 0.47))
             .clamp(165.0, 310.0);
+        final captionBelowPhoto =
+            MediaQuery.textScalerOf(context).scale(14) > 18;
 
+        final caption = Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: BoxDecoration(
+            color: const Color(0xF5FFFFFF),
+            borderRadius: BorderRadius.circular(16),
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x181E3625),
+                blurRadius: 14,
+                offset: Offset(0, 4),
+              ),
+            ],
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: _LandingPageState._warmPillBg,
+                  borderRadius: BorderRadius.circular(11),
+                ),
+                child: const Icon(
+                  Icons.water_drop_outlined,
+                  color: _LandingPageState._warmPillText,
+                  size: 20,
+                ),
+              ),
+              const SizedBox(width: 12),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      'Saatnya menyiram Monty',
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w700,
+                        color: _LandingPageState._ink,
+                        fontVariations: [FontVariation('wght', 700)],
+                      ),
+                    ),
+                    SizedBox(height: 2),
+                    Text(
+                      'Periksa kelembapan tanah terlebih dahulu.',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: _LandingPageState._muted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        );
         return SingleChildScrollView(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -774,77 +825,18 @@ class _GetStartedSlide extends StatelessWidget {
                           ),
                         ),
                       ),
-                      Positioned(
-                        left: 12,
-                        right: 12,
-                        bottom: 12,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 10,
-                          ),
-                          decoration: BoxDecoration(
-                            color: const Color(0xF5FFFFFF),
-                            borderRadius: BorderRadius.circular(16),
-                            boxShadow: const [
-                              BoxShadow(
-                                color: Color(0x181E3625),
-                                blurRadius: 14,
-                                offset: Offset(0, 4),
-                              ),
-                            ],
-                          ),
-                          child: Row(
-                            children: [
-                              Container(
-                                width: 38,
-                                height: 38,
-                                decoration: BoxDecoration(
-                                  color: _LandingPageState._warmPillBg,
-                                  borderRadius: BorderRadius.circular(11),
-                                ),
-                                child: const Icon(
-                                  Icons.water_drop_outlined,
-                                  color: _LandingPageState._warmPillText,
-                                  size: 20,
-                                ),
-                              ),
-                              const SizedBox(width: 12),
-                              const Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Text(
-                                      'Monty is ready for a drink',
-                                      style: TextStyle(
-                                        fontSize: 13.5,
-                                        fontWeight: FontWeight.w700,
-                                        color: _LandingPageState._ink,
-                                        fontVariations: [
-                                          FontVariation('wght', 700),
-                                        ],
-                                      ),
-                                    ),
-                                    SizedBox(height: 2),
-                                    Text(
-                                      'A little extra care on a warm day.',
-                                      style: TextStyle(
-                                        fontSize: 12,
-                                        color: _LandingPageState._muted,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
+                      if (!captionBelowPhoto)
+                        Positioned(
+                          left: 12,
+                          right: 12,
+                          bottom: 12,
+                          child: caption,
                         ),
-                      ),
                     ],
                   ),
                 ),
               ),
+              if (captionBelowPhoto) ...[const SizedBox(height: 8), caption],
               SizedBox(height: isCompact ? 14 : 20),
               Semantics(
                 header: true,
@@ -860,11 +852,11 @@ class _GetStartedSlide extends StatelessWidget {
                     ),
                     children: const [
                       TextSpan(
-                        text: 'Let good\n',
+                        text: 'Rencanakan\n',
                         style: TextStyle(color: _LandingPageState._leaf),
                       ),
                       TextSpan(
-                        text: 'things grow.',
+                        text: 'penyiraman.',
                         style: TextStyle(color: _LandingPageState._leafAccent),
                       ),
                     ],
@@ -873,37 +865,11 @@ class _GetStartedSlide extends StatelessWidget {
               ),
               SizedBox(height: isCompact ? 8 : 12),
               Text(
-                'Your next chapter starts with a plant. Give it a little care. See where it takes you.',
+                'Lihat jadwal penyiraman dan catat perawatan yang sudah dilakukan.',
                 style: TextStyle(
                   fontSize: isCompact ? 13.5 : 14.5,
                   height: 1.48,
                   color: _LandingPageState._muted,
-                ),
-              ),
-              Divider(
-                color: const Color(0x18244D3B),
-                height: isCompact ? 18 : 24,
-              ),
-              Text.rich(
-                TextSpan(
-                  style: TextStyle(
-                    fontSize: isCompact ? 13 : 13.5,
-                    height: 1.45,
-                    color: _LandingPageState._muted,
-                  ),
-                  children: const [
-                    TextSpan(
-                      text: 'Grow better, together.',
-                      style: TextStyle(
-                        color: _LandingPageState._leaf,
-                        fontWeight: FontWeight.w700,
-                        fontVariations: [FontVariation('wght', 700)],
-                      ),
-                    ),
-                    TextSpan(
-                      text: ' Find advice and share your progress with fellow plant people.',
-                    ),
-                  ],
                 ),
               ),
             ],

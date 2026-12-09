@@ -5,7 +5,6 @@ import 'package:floranity_mobile/akun/screens/auth_screen.dart';
 import 'package:floranity_mobile/akun/services/account_api.dart';
 import 'package:floranity_mobile/akun/services/django_session.dart';
 import 'package:floranity_mobile/home/widgets/guest_banner.dart';
-import 'package:floranity_mobile/home/widgets/home_quick_actions.dart';
 import 'package:floranity_mobile/journal/widgets/journal_form.dart';
 import 'package:floranity_mobile/koleksi/koleksi_page.dart';
 import 'package:floranity_mobile/main.dart';
@@ -46,10 +45,7 @@ void main() {
       await Navigator.of(tester.element(registerScreen)).maybePop();
       await tester.pumpAndSettle();
       expect(registerScreen, findsNothing);
-      final catalog = find.descendant(
-        of: find.byType(HomeQuickActions),
-        matching: find.text('Katalog Spesies'),
-      );
+      final catalog = find.widgetWithText(TextButton, 'Katalog Spesies');
       await tester.ensureVisible(catalog);
       await tester.tap(catalog);
       await tester.pumpAndSettle();
@@ -115,7 +111,7 @@ void main() {
       expect(find.text('Maks. 30 °C'), findsOneWidget);
       expect(find.text('Periksa kelembapan tanah.'), findsOneWidget);
       expect(find.text('Total Koleksi'), findsOneWidget);
-      final log = find.text('Catat Log');
+      final log = find.text('Catat perawatan');
       await tester.ensureVisible(log);
       await tester.tap(log);
       await tester.pumpAndSettle();

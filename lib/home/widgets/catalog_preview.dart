@@ -10,10 +10,12 @@ class CatalogPreview extends StatefulWidget {
   const CatalogPreview({
     super.key,
     required this.session,
+    required this.active,
     required this.onCatalog,
   });
 
   final DjangoSession session;
+  final bool active;
   final VoidCallback onCatalog;
 
   @override
@@ -21,7 +23,20 @@ class CatalogPreview extends StatefulWidget {
 }
 
 class _CatalogPreviewState extends State<CatalogPreview> {
-  late Future<KatalogListResponse> _catalog = _load();
+  Future<KatalogListResponse>? _catalog;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.active) _catalog = _load();
+  }
+
+  @override
+  void didUpdateWidget(covariant CatalogPreview oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.session != oldWidget.session) _catalog = null;
+    if (widget.active) _catalog ??= _load();
+  }
 
   Future<KatalogListResponse> _load() =>
       KoleksiApiClient(widget.session).fetchKatalog();
@@ -32,7 +47,9 @@ class _CatalogPreviewState extends State<CatalogPreview> {
     builder: (context, snapshot) {
       final catalog = snapshot.data;
       final message = switch (snapshot) {
-        AsyncSnapshot(connectionState: ConnectionState.waiting) =>
+        AsyncSnapshot(
+          connectionState: ConnectionState.none || ConnectionState.waiting,
+        ) =>
           'Memuat spesies…',
         _ when snapshot.hasError || catalog?.apiError == true =>
           'Pratinjau katalog gagal dimuat.',
@@ -46,7 +63,10 @@ class _CatalogPreviewState extends State<CatalogPreview> {
           children: [
             const HomeHeading('Spesies pilihan'),
             if (message case final text?)
-              Padding(padding: const EdgeInsets.only(top: 8), child: Text(text))
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Semantics(liveRegion: true, child: Text(text)),
+              )
             else
               for (final species in catalog!.results.take(3))
                 ListTile(
@@ -62,7 +82,7 @@ class _CatalogPreviewState extends State<CatalogPreview> {
               children: [
                 TextButton(
                   onPressed: widget.onCatalog,
-                  child: const Text('Lihat semua spesies'),
+                  child: const Text('Katalog Spesies'),
                 ),
                 if (snapshot.hasError || catalog?.apiError == true)
                   TextButton(

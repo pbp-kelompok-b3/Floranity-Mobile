@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../../koleksi/theme/koleksi_theme.dart';
 import 'home_panel.dart';
 
 class GuestBanner extends StatelessWidget {
@@ -53,32 +52,6 @@ class GuestBanner extends StatelessWidget {
             OutlinedButton(onPressed: onRegister, child: const Text('Daftar')),
           ],
         ),
-        const Divider(height: 22),
-        for (final (icon, title, description) in const [
-          (
-            Icons.local_florist_outlined,
-            'Koleksi & Katalog',
-            'Simpan tanaman dan kenali spesies.',
-          ),
-          (
-            Icons.water_drop_outlined,
-            'Log & Rekomendasi Cuaca',
-            'Catat perawatan dan cek saran penyiraman.',
-          ),
-          (
-            Icons.forum_outlined,
-            'Forum & Observasi Komunitas',
-            'Diskusi dan amati tanaman.',
-          ),
-          (Icons.person_outline, 'Profil & Akun', 'Kelola profil dan koleksi.'),
-        ])
-          ListTile(
-            dense: true,
-            contentPadding: EdgeInsets.zero,
-            leading: Icon(icon, color: KoleksiColors.leaf),
-            title: Text(title),
-            subtitle: Text(description),
-          ),
       ],
     ),
   );

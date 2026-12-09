@@ -42,16 +42,15 @@ class HomeStatCard extends StatelessWidget {
 class HomeQuickActions extends StatelessWidget {
   const HomeQuickActions({super.key, required this.actions});
 
-  final List<
-    ({IconData icon, String label, String? description, VoidCallback onTap})
-  >
-  actions;
+  final List<({IconData icon, String label, VoidCallback onTap})> actions;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
-      final columns = constraints.maxWidth >= 600 && actions.length >= 4
-          ? 4
+      final columns =
+          constraints.maxWidth <
+              260 * MediaQuery.textScalerOf(context).scale(14) / 14
+          ? 1
           : 2;
       final width =
           (constraints.maxWidth - HomeTheme.gridSpacing * (columns - 1)) /
@@ -79,11 +78,6 @@ class HomeQuickActions extends StatelessWidget {
                     style: Theme.of(context).textTheme.labelLarge
                         ?.copyWith(fontWeight: FontWeight.w700),
                   ),
-                  if (action.description case final description?)
-                    Text(
-                      description,
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
                 ],
               ),
             ),

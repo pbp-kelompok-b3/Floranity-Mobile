@@ -29,13 +29,12 @@ class HomePage extends StatelessWidget {
     required this.onAddPlant,
     required this.onJournal,
     required this.onLogCare,
-    required this.onForum,
     required this.onSchedule,
   });
 
   final bool active;
   final VoidCallback onLogin, onRegister, onCollection, onCatalog, onAddPlant;
-  final VoidCallback onJournal, onLogCare, onForum, onSchedule;
+  final VoidCallback onJournal, onLogCare, onSchedule;
 
   @override
   Widget build(BuildContext context) {
@@ -46,25 +45,11 @@ class HomePage extends StatelessWidget {
         children: [
           const HomeGreeting(greeting: 'Selamat datang di Floranity'),
           GuestBanner(onLogin: onLogin, onRegister: onRegister),
-          const HomeHeading('Jelajahi Floranity'),
-          HomeQuickActions(
-            actions: [
-              (
-                icon: Icons.yard_outlined,
-                label: 'Katalog Spesies',
-                description: 'Panduan merawat tanaman',
-                onTap: onCatalog,
-              ),
-              (
-                icon: Icons.forum_outlined,
-                label: 'Forum Komunitas',
-                description: 'Diskusi dan observasi',
-                onTap: onForum,
-              ),
-            ],
+          CatalogPreview(
+            session: account.api.session,
+            active: active,
+            onCatalog: onCatalog,
           ),
-          if (active)
-            CatalogPreview(session: account.api.session, onCatalog: onCatalog),
         ],
       );
     }
@@ -227,26 +212,12 @@ class _DashboardState extends State<_Dashboard> {
                   (
                     icon: Icons.add,
                     label: 'Tambah Tanaman',
-                    description: null,
                     onTap: home.onAddPlant,
-                  ),
-                  (
-                    icon: Icons.edit_note_outlined,
-                    label: 'Catat Perawatan',
-                    description: null,
-                    onTap: home.onLogCare,
                   ),
                   (
                     icon: Icons.yard_outlined,
                     label: 'Katalog Spesies',
-                    description: null,
                     onTap: home.onCatalog,
-                  ),
-                  (
-                    icon: Icons.forum_outlined,
-                    label: 'Forum & Observasi',
-                    description: null,
-                    onTap: home.onForum,
                   ),
                 ],
               ),

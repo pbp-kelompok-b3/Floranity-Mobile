@@ -9,6 +9,7 @@ import 'package:floranity_mobile/akun/screens/edit_profile_screen.dart';
 import 'package:floranity_mobile/akun/services/account_api.dart';
 import 'package:floranity_mobile/akun/services/django_session.dart';
 import 'package:floranity_mobile/journal/widgets/journal_form.dart';
+import 'package:floranity_mobile/koleksi/widgets/tanaman_card.dart';
 import 'package:floranity_mobile/main.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -54,11 +55,11 @@ void main() {
         );
       }
       if (request.method != 'GET') {
-        expect(request.headers['X-CSRFToken'], csrf);
-        expect(request.headers['Cookie'], contains('csrftoken=$csrf'));
+        expectSync(request.headers['X-CSRFToken'], csrf);
+        expectSync(request.headers['Cookie'], contains('csrftoken=$csrf'));
       }
       if (path.endsWith('/login/')) {
-        expect(jsonDecode(request.body), {
+        expectSync(jsonDecode(request.body), {
           'username': 'pakis',
           'password': 'Password-123',
         });
@@ -75,8 +76,8 @@ void main() {
       if (path.endsWith('/katalog/')) return json({'results': []});
       if (path.endsWith('/profiles/12/')) return json(profile);
 
-      expect(signedIn, isTrue, reason: path);
-      expect(request.headers['Cookie'], contains('sessionid=member'));
+      expectSync(signedIn, isTrue, reason: path);
+      expectSync(request.headers['Cookie'], contains('sessionid=member'));
       if (path.endsWith('/me/')) {
         return json({
           ...profile,
@@ -121,7 +122,7 @@ void main() {
     );
     await tester.pumpWidget(MyApp(accountApi: api));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Start your plant Journey'));
+    await tester.tap(find.text('Buka Floranity'));
     await tester.pumpAndSettle();
 
     Future<void> tap(String label) async {
@@ -152,7 +153,11 @@ void main() {
     await tap('Koleksi');
     expect(find.text('Masuk sebagai @pakis'), findsOneWidget);
     expect(requests, contains('GET /api/v1/koleksi/'));
-    await tap('Pakis jendela');
+    final plant = find.widgetWithText(TanamanCard, 'Pakis jendela');
+    await tester.ensureVisible(plant);
+    await tester.pumpAndSettle();
+    await tester.tapAt(tester.getTopLeft(plant) + const Offset(32, 32));
+    await tester.pumpAndSettle();
     expect(find.text('1 catatan pertumbuhan'), findsOneWidget);
     await tester.scrollUntilVisible(
       find.text('Buka di modul Jurnal'),
@@ -164,11 +169,11 @@ void main() {
     await tap('Tambah catatan');
     final form = tester.widget<JournalForm>(find.byType(JournalForm));
     expect(form.initialPlant?.id, 30);
-    await tester.pageBack();
+    await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
-    await tester.pageBack();
+    await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
-    await tester.pageBack();
+    await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
 
     await tap('Akun');
@@ -176,7 +181,7 @@ void main() {
     expect(find.text('Profil anggota'), findsOneWidget);
     expect(find.text('Pencinta pakis'), findsOneWidget);
     expect(find.text('pakis@example.test'), findsNothing);
-    await tester.pageBack();
+    await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
     await tap('Keluar akun');
     expect(find.text('Kembali ke ruang tumbuhmu.'), findsOneWidget);
@@ -218,7 +223,7 @@ void main() {
     );
     await tester.pumpWidget(MyApp(accountApi: api));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Start your plant Journey'));
+    await tester.tap(find.text('Buka Floranity'));
     await tester.pumpAndSettle();
 
     await tester.tap(find.widgetWithText(NavigationDestination, 'Akun'));

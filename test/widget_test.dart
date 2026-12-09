@@ -12,7 +12,7 @@ void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
   testWidgets(
-    'Onboarding advances through all 3 slides and enters Beranda on Start your plant Journey',
+    'Onboarding advances through all 3 slides and enters Beranda on Buka Floranity',
     (tester) async {
       tester.view.physicalSize = const Size(390, 844);
       tester.view.devicePixelRatio = 1;
@@ -23,26 +23,26 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.bySemanticsLabel('Floranity'), findsOneWidget);
-      expect(find.textContaining('Precise care.'), findsOneWidget);
-      expect(find.text('Sign in'), findsOneWidget);
-      expect(find.text('Start your plant Journey'), findsOneWidget);
+      expect(find.textContaining('Rawat tanaman.'), findsOneWidget);
+      expect(find.text('Masuk'), findsOneWidget);
+      expect(find.text('Buka Floranity'), findsOneWidget);
       expect(find.byIcon(Icons.arrow_forward_rounded), findsOneWidget);
       expect(find.byType(NavigationBar), findsNothing);
 
       await tester.tap(find.byIcon(Icons.arrow_forward_rounded));
       await tester.pumpAndSettle();
-      expect(find.textContaining('Your little jungle.'), findsOneWidget);
-      expect(find.text('Water today'), findsOneWidget);
+      expect(find.textContaining('Kebun kecilmu'), findsOneWidget);
+      expect(find.text('Siram hari ini'), findsOneWidget);
       expect(find.byIcon(Icons.arrow_forward_rounded), findsOneWidget);
 
       await tester.tap(find.byIcon(Icons.arrow_forward_rounded));
       await tester.pumpAndSettle();
-      expect(find.textContaining('Let good'), findsOneWidget);
+      expect(find.textContaining('Rencanakan'), findsOneWidget);
       expect(find.text('Depok · 31°C'), findsOneWidget);
-      expect(find.text('Monty is ready for a drink'), findsOneWidget);
+      expect(find.text('Saatnya menyiram Monty'), findsOneWidget);
       expect(find.byIcon(Icons.arrow_forward_rounded), findsNothing);
 
-      await tester.tap(find.text('Start your plant Journey'));
+      await tester.tap(find.text('Buka Floranity'));
       await tester.pumpAndSettle();
 
       expect(find.text('Selamat datang di Floranity'), findsOneWidget);
@@ -66,10 +66,42 @@ void main() {
     },
   );
 
+  testWidgets('Compact layout remains navigable with 200 percent text', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 568);
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+    await tester.pumpWidget(const MyApp());
+    await tester.pumpAndSettle();
+    for (var slide = 0; slide < 2; slide++) {
+      await tester.tap(find.byIcon(Icons.arrow_forward_rounded));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    }
+    await tester.tap(find.text('Buka Floranity'));
+    await tester.pumpAndSettle();
+
+    for (final label in ['Koleksi', 'Jadwal', 'Jurnal', 'Forum', 'Akun']) {
+      final destination = find.byWidgetPredicate(
+        (widget) => widget is NavigationDestination && widget.label == label,
+      );
+      expect(tester.getSize(destination).width, greaterThanOrEqualTo(48));
+      await tester.tap(destination);
+      await tester.pumpAndSettle();
+      expect(selectedNavigationLabel(tester), label);
+      expect(tester.takeException(), isNull);
+    }
+  });
+
   testWidgets('Journal sign-in selects the existing Akun tab', (tester) async {
     await tester.pumpWidget(const MyApp());
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Start your plant Journey'));
+    await tester.tap(find.text('Buka Floranity'));
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Jurnal'));
@@ -90,7 +122,7 @@ void main() {
   testWidgets('Schedule sign-in selects the existing Akun tab', (tester) async {
     await tester.pumpWidget(const MyApp());
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Start your plant Journey'));
+    await tester.tap(find.text('Buka Floranity'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Jadwal'));
     await tester.pumpAndSettle();
@@ -105,7 +137,7 @@ void main() {
   });
 
   testWidgets(
-    'Sign in jumps directly to Akun tab on compact phone without overflow',
+    'Masuk jumps directly to Akun tab on compact phone without overflow',
     (tester) async {
       tester.view.physicalSize = const Size(320, 568);
       tester.view.devicePixelRatio = 1;
@@ -115,8 +147,8 @@ void main() {
       await tester.pumpWidget(const MyApp());
       await tester.pumpAndSettle();
 
-      expect(find.text('Sign in'), findsOneWidget);
-      await tester.tap(find.text('Sign in'));
+      expect(find.text('Masuk'), findsOneWidget);
+      await tester.tap(find.text('Masuk'));
       await tester.pumpAndSettle();
 
       expect(find.text('Kembali ke ruang tumbuhmu.'), findsOneWidget);
@@ -154,15 +186,15 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.bySemanticsLabel('Floranity'), findsOneWidget);
-      expect(find.textContaining('Precise care.'), findsOneWidget);
+      expect(find.textContaining('Rawat tanaman.'), findsOneWidget);
 
       await tester.drag(find.byType(PageView), const Offset(-300, 0));
       await tester.pumpAndSettle();
-      expect(find.textContaining('Your little jungle.'), findsOneWidget);
+      expect(find.textContaining('Kebun kecilmu'), findsOneWidget);
 
       await tester.drag(find.byType(PageView), const Offset(-300, 0));
       await tester.pumpAndSettle();
-      expect(find.textContaining('Let good'), findsOneWidget);
+      expect(find.textContaining('Rencanakan'), findsOneWidget);
     },
   );
 }
