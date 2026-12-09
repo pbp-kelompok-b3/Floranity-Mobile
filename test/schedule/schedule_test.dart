@@ -1,0 +1,410 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:floranity_mobile/akun/services/django_session.dart';
+import 'package:floranity_mobile/schedule/schedule_api.dart';
+import 'package:floranity_mobile/schedule/schedule_page.dart';
+import 'package:floranity_mobile/akun/account_controller.dart';
+import 'package:floranity_mobile/akun/services/account_api.dart';
+import 'package:provider/provider.dart';
+
+import '../koleksi/koleksi_test_fixtures.dart' show mockProfileJson;
+
+Map<String, dynamic> entry({
+  int id = 1,
+  String status = 'planned',
+  String date = '2026-12-09',
+}) => {
+  'id': id,
+  'plant': 2,
+  'plant_name': 'Monstera',
+  'plant_species': 'Monstera deliciosa',
+  'scheduled_for': date,
+  'status': status,
+  'recommendation': 'Periksa kelembapan tanah.',
+  'rainfall_mm': 1,
+  'temperature_max_c': null,
+};
+http.Response json(Object body, [int status = 200]) => http.Response(
+  jsonEncode(body),
+  status,
+  headers: {'content-type': 'application/json'},
+);
+Object groups(List<Map<String, dynamic>> entries) => {
+  'groups': [
+    {'date': '2026-12-09', 'entries': entries},
+  ],
+};
+ScheduleApi api(Future<http.Response> Function(http.Request) handler) =>
+    ScheduleApi(
+      DjangoSession(
+        baseUrl: 'https://example.test',
+        client: MockClient(handler),
+      ),
+    );
+
+class FakeApi extends ScheduleApi {
+  FakeApi() : super(DjangoSession(baseUrl: 'https://example.test'));
+  List<ScheduleEntry> entries = [ScheduleEntry.fromJson(entry())];
+  final actions = <String>[];
+  int loads = 0;
+  bool fail = false;
+  Completer<void>? pending;
+  @override
+  Future<List<ScheduleEntry>> load({
+    int days = 7,
+    String status = 'all',
+  }) async {
+    loads++;
+    await pending?.future;
+    if (fail) throw const ScheduleException('Server tidak tersedia.');
+    return entries;
+  }
+
+  @override
+  Future<String> synchronize(String city) async {
+    actions.add('sync:$city');
+    return 'Jadwal disinkronkan.';
+  }
+
+  @override
+  Future<({int updated, int future})> apply(
+    String action,
+    List<int> ids,
+  ) async {
+    actions.add(action);
+    entries = entries
+        .map(
+          (e) => ScheduleEntry.fromJson(
+            entry(
+              id: e.id,
+              status: action == 'dismiss'
+                  ? 'dismissed'
+                  : action == 'restore'
+                  ? 'planned'
+                  : 'completed',
+            ),
+          ),
+        )
+        .toList();
+    return (updated: ids.length, future: 0);
+  }
+}
+
+Future<void> pump(
+  WidgetTester tester,
+  FakeApi api, {
+  bool active = true,
+  VoidCallback? collection,
+}) async {
+  await tester.pumpWidget(
+    MaterialApp(
+      home: Scaffold(
+        body: ScheduleView(
+          api: api,
+          active: active,
+          now: () => DateTime(2026, 12, 9),
+          onOpenCollection: collection ?? () {},
+        ),
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
+Future<void> tap(WidgetTester tester, String label) async {
+  final finder = find.text(label).last;
+  await tester.ensureVisible(finder);
+  await tester.tap(finder);
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  testWidgets(
+    'shared session loads schedule and logout clears private entries',
+    (tester) async {
+      final account = AccountController(
+        AccountApi(
+          DjangoSession(
+            baseUrl: 'https://example.test',
+            client: MockClient((request) async {
+              if (request.url.path == '/api/v1/akun/me/') {
+                return json(mockProfileJson());
+              }
+              if (request.url.path == '/api/v1/schedule/') {
+                return json(groups([entry()]));
+              }
+              throw StateError('Unexpected request ${request.url}');
+            }),
+          ),
+        ),
+      );
+      addTearDown(account.dispose);
+      await account.refreshProfile();
+      await tester.pumpWidget(
+        ChangeNotifierProvider.value(
+          value: account,
+          child: MaterialApp(
+            home: Scaffold(
+              body: SchedulePage(onOpenAccount: () {}, onOpenCollection: () {}),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Monstera'), findsOneWidget);
+      account.clearSession();
+      await tester.pumpAndSettle();
+      expect(find.text('Monstera'), findsNothing);
+      expect(
+        find.text('Masuk untuk melihat jadwal penyiraman.'),
+        findsOneWidget,
+      );
+    },
+  );
+  test('models parse nullable weather and enforce due date/status', () {
+    final e = ScheduleEntry.fromJson(entry());
+    expect(e.rainfall, 1.0);
+    expect(e.temperature, isNull);
+    expect(e.canComplete(DateTime(2026, 12, 8)), isFalse);
+    expect(e.canComplete(DateTime(2026, 12, 9, 12)), isTrue);
+    for (final status in ['completed', 'dismissed']) {
+      expect(
+        ScheduleEntry.fromJson(entry(status: status))
+            .canComplete(DateTime(2026, 12, 10)),
+        isFalse,
+      );
+    }
+  });
+  test('parses DRF decimal strings', () {
+    final e = ScheduleEntry.fromJson({
+      ...entry(),
+      'rainfall_mm': '12.50',
+      'temperature_max_c': '30.25',
+    });
+    expect(e.rainfall, 12.5);
+    expect(e.temperature, 30.25);
+  });
+  test('GET uses schedule endpoint with filters and sorts entries', () async {
+    final service = api((request) async {
+      expect(request.url.path, '/api/v1/schedule/');
+      expect(request.url.queryParameters, {'days': '3', 'status': 'all'});
+      return json(groups([entry(id: 2, date: '2026-12-10'), entry()]));
+    });
+    expect((await service.load(days: 3)).map((e) => e.id), [1, 2]);
+  });
+  for (final code in [401, 403, 429, 500]) {
+    test('HTTP $code produces recoverable error', () async {
+      final service = api((_) async => json({'detail': 'Server error'}, code));
+      await expectLater(service.load(), throwsA(isA<ScheduleException>()));
+    });
+  }
+  test('malformed payload and HTML errors are handled', () async {
+    for (final response in [
+      json({'groups': 'bad'}),
+      http.Response('<html>', 502),
+    ]) {
+      await expectLater(
+        api((_) async => response).load(),
+        throwsA(isA<ScheduleException>()),
+      );
+    }
+  });
+  test('mutations share CSRF and send JSON with deduplicated IDs', () async {
+    final service = api((request) async {
+      if (request.url.path.endsWith('csrf/')) {
+        return json({'csrfToken': 'token'});
+      }
+      expect(request.headers['X-CSRFToken'], 'token');
+      expect(jsonDecode(request.body), {
+        'action': 'dismiss',
+        'schedule_ids': [1],
+      });
+      return json({'updated_count': 1, 'future_count': 0});
+    });
+    expect((await service.apply('dismiss', [1, 1])).updated, 1);
+  });
+  test(
+    'city validation, invalid actions and selection limits avoid requests',
+    () async {
+      final service = api((_) async => throw StateError('Unexpected request'));
+      for (final city in ['', 'a' * 101, 'bad\ncity']) {
+        await expectLater(
+          service.synchronize(city),
+          throwsA(isA<ScheduleException>()),
+        );
+      }
+      for (final ids in [
+        <int>[],
+        [0],
+        List.filled(101, 1),
+      ]) {
+        await expectLater(
+          service.apply('complete', ids),
+          throwsA(isA<ScheduleException>()),
+        );
+      }
+      await expectLater(
+        service.apply('delete', [1]),
+        throwsA(isA<ScheduleException>()),
+      );
+    },
+  );
+  test('synchronization trims city and returns weather feedback', () async {
+    final service = api((request) async {
+      if (request.url.path.endsWith('csrf/')) {
+        return json({'csrfToken': 'token'});
+      }
+      expect(jsonDecode(request.body), {'city': 'Depok'});
+      return json({
+        'schedule_count': 3,
+        'weather_message': 'Prakiraan tersedia.',
+      });
+    });
+    expect(await service.synchronize(' Depok '), contains('3 jadwal'));
+  });
+  test('old API cannot access a new session', () async {
+    final service = api((_) async => throw StateError('Unexpected request'));
+    service.session.clear();
+    await expectLater(service.load(), throwsA(isA<ScheduleException>()));
+  });
+  testWidgets('loads only when active and refreshes on return', (tester) async {
+    final service = FakeApi();
+    await pump(tester, service, active: false);
+    expect(service.loads, 0);
+    await pump(tester, service);
+    expect(service.loads, 1);
+    await pump(tester, service, active: false);
+    await pump(tester, service);
+    expect(service.loads, 2);
+  });
+  testWidgets('completion confirmation can cancel and submit', (tester) async {
+    final service = FakeApi();
+    await pump(tester, service);
+    await tap(tester, 'Sudah disiram');
+    await tap(tester, 'Batal');
+    expect(service.actions, isEmpty);
+    await tap(tester, 'Sudah disiram');
+    await tap(tester, 'Ya, sudah disiram');
+    expect(service.actions, ['complete']);
+    expect(find.text('1 jadwal diperbarui.'), findsOneWidget);
+  });
+  testWidgets('future tasks cannot be completed', (tester) async {
+    final service = FakeApi()
+      ..entries = [ScheduleEntry.fromJson(entry(date: '2026-12-10'))];
+    await pump(tester, service);
+    expect(find.text('Sudah disiram'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+  testWidgets('archive can be undone', (tester) async {
+    final service = FakeApi();
+    await pump(tester, service);
+    await tap(tester, 'Pilih semua yang terlihat');
+    await tap(tester, 'Arsipkan');
+    expect(service.actions, ['dismiss']);
+    await tap(tester, 'Urungkan');
+    expect(service.actions, ['dismiss', 'restore']);
+  });
+  testWidgets('empty city validation and successful synchronization', (
+    tester,
+  ) async {
+    final service = FakeApi();
+    await pump(tester, service);
+    await tap(tester, 'Sinkronkan jadwal');
+    expect(find.text('Masukkan kota terlebih dahulu.'), findsOneWidget);
+    expect(service.actions, isEmpty);
+    await tester.enterText(find.byType(TextFormField).first, 'Jakarta');
+    await tap(tester, 'Sinkronkan jadwal');
+    expect(service.actions, ['sync:Jakarta']);
+  });
+  testWidgets('search and empty state collection shortcut', (tester) async {
+    var opened = false;
+    final service = FakeApi();
+    await pump(tester, service, collection: () => opened = true);
+    await tester.enterText(find.byType(TextField).last, 'Tidak ada');
+    await tester.pumpAndSettle();
+    await tap(tester, 'Buka koleksi');
+    expect(opened, isTrue);
+  });
+  testWidgets('failed load can retry', (tester) async {
+    final service = FakeApi()..fail = true;
+    await pump(tester, service);
+    expect(find.text('Server tidak tersedia.'), findsOneWidget);
+    service.fail = false;
+    await tap(tester, 'Coba lagi');
+    expect(service.loads, 2);
+  });
+  testWidgets('status filter and reset keep controls and results consistent', (
+    tester,
+  ) async {
+    final service = FakeApi()
+      ..entries = [
+        ScheduleEntry.fromJson(entry()),
+        ScheduleEntry.fromJson(entry(id: 2, status: 'dismissed')),
+      ];
+    await pump(tester, service);
+    await tester.ensureVisible(find.byType(DropdownButtonFormField<String>));
+    await tester.tap(find.byType(DropdownButtonFormField<String>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Diarsipkan').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Pulihkan jadwal'), findsOneWidget);
+    await tap(tester, 'Atur ulang filter');
+    expect(find.text('Pulihkan jadwal'), findsNothing);
+    expect(find.text('Aktif dan selesai'), findsOneWidget);
+  });
+  testWidgets('range requests are not duplicated while busy', (tester) async {
+    final service = FakeApi();
+    await pump(tester, service);
+    service.pending = Completer<void>();
+    await tester.ensureVisible(find.text('3 hari'));
+    await tester.tap(find.text('3 hari'));
+    await tester.pump();
+    expect(service.loads, 2);
+    expect(
+      tester
+          .widget<ChoiceChip>(find.widgetWithText(ChoiceChip, '7 hari'))
+          .onSelected,
+      isNull,
+    );
+    service.pending!.complete();
+    await tester.pumpAndSettle();
+    expect(service.loads, 2);
+  });
+  testWidgets('narrow screen and large text do not overflow', (tester) async {
+    tester.view.physicalSize = const Size(320, 740);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: MediaQuery(
+          data: const MediaQueryData(textScaler: TextScaler.linear(1.8)),
+          child: Scaffold(
+            body: ScheduleView(api: FakeApi(), onOpenCollection: () {}),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
+  testWidgets('disposing during a request causes no setState error', (
+    tester,
+  ) async {
+    final service = FakeApi()..pending = Completer<void>();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ScheduleView(api: service, onOpenCollection: () {}),
+      ),
+    );
+    await tester.pumpWidget(const SizedBox());
+    service.pending!.complete();
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
+}
