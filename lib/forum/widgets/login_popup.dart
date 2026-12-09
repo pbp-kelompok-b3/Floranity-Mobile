@@ -48,10 +48,10 @@ class _LoginFormState extends State<LoginForm> {
 
       if (!mounted) return;
       Navigator.of(context).pop(); // tutup dialog saja
-    } on ApiException {
+    } on ApiException catch(e) {
       if (!mounted) return;
       setState(() {
-        _errorMessage = "Login gagal. Mohon coba lagi";
+        _errorMessage = e.message;
       });
     } finally {
       if (mounted) {
