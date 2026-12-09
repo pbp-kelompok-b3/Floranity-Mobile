@@ -10,7 +10,7 @@ Dokumen ini menjelaskan secara transparan penggunaan alat bantu kecerdasan buata
 | :--- | :--- | :--- |
 | **Antigravity (Google DeepMind)** | Rama Sanjaya (`koleksi` — Koleksi & Katalog Tanaman) | Perancangan struktur modul Flutter, bantuan implementasi endpoint DRF (`TokenAuthentication`, CORS, validasi, *query optimization*), pembuatan komponen UI & form multi-langkah, generasi kode model `@JsonSerializable`, penulisan *unit/widget test*, audit redundansi kode, dan *debugging* error integrasi. |
 | **ChatGPT (Codex, OpenAI)** | Syabil Wafi Ahdi (`journal` — Jadwal & Log Perawatan) | Membantu implementasi antarmuka Flutter dan migrasi endpoint Jadwal ke Django REST Framework (DRF), termasuk peninjauan izin akses. AI juga digunakan untuk membantu integrasi sesi Django berbasis cookie dan CSRF antar modul, pemisahan tampilan Beranda untuk tamu dan pengguna yang sudah masuk, peninjauan konsistensi UI/UX, serta diagnosis kegagalan widget test pada sinkronisasi jadwal, registrasi, dan navigasi dari Beranda. |
-|  | Aksara Putra Fachruddin (`forum` — Forum & Observasi) |  |
+| **Claude** | Aksara Putra Fachruddin (`forum` — Forum & Observasi) | AI digunakan untuk mendeteksi kesalahan pada kode dart dan memberikan saran widget yang dapat digunakan untuk membuat suatu fitur pada modul forum. |
 | **Codex (OpenAI)** | Fatih Naufal Habibilah (`akun` — Autentikasi & Profil) | Memindahkan alur daftar, masuk, keluar, dan pengelolaan profil dari web ke Flutter, mengintegrasikan sesi Django dan CSRF, serta menulis tes dan memperbaiki bug pada alur akun. |
 
 ---
