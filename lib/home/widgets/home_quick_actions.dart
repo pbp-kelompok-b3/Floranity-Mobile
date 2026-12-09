@@ -17,8 +17,26 @@ class HomeStatCard extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) =>
-      _HomeTile(icon: icon, title: value, subtitle: label, onTap: onTap);
+  Widget build(BuildContext context) => _HomeTile(
+    surface: KoleksiColors.surface,
+    onTap: onTap,
+    children: [
+      Row(
+        children: [
+          Icon(icon, color: KoleksiColors.leaf, size: 17),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              value,
+              style: Theme.of(context).textTheme.titleLarge
+                  ?.copyWith(fontWeight: FontWeight.w700),
+            ),
+          ),
+        ],
+      ),
+      Text(label, style: Theme.of(context).textTheme.bodySmall),
+    ],
+  );
 }
 
 class HomeQuickActions extends StatelessWidget {
@@ -35,14 +53,27 @@ class HomeQuickActions extends StatelessWidget {
       spacing: HomeTheme.gridSpacing,
       runSpacing: HomeTheme.gridSpacing,
       children: [
-        for (final action in actions)
+        for (final (index, action) in actions.indexed)
           SizedBox(
             width: (constraints.maxWidth - HomeTheme.gridSpacing) / 2,
             child: _HomeTile(
-              icon: action.icon,
-              title: action.label,
-              subtitle: action.description,
               onTap: action.onTap,
+              surface: HomeTheme
+                  .actionSurfaces[index % HomeTheme.actionSurfaces.length],
+              children: [
+                Icon(action.icon, color: KoleksiColors.leaf, size: 20),
+                const SizedBox(height: 8),
+                Text(
+                  action.label,
+                  style: Theme.of(context).textTheme.labelLarge
+                      ?.copyWith(fontWeight: FontWeight.w700),
+                ),
+                if (action.description case final description?)
+                  Text(
+                    description,
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+              ],
             ),
           ),
       ],
@@ -52,20 +83,18 @@ class HomeQuickActions extends StatelessWidget {
 
 class _HomeTile extends StatelessWidget {
   const _HomeTile({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
+    required this.children,
     required this.onTap,
+    required this.surface,
   });
 
-  final IconData icon;
-  final String title;
-  final String? subtitle;
+  final List<Widget> children;
   final VoidCallback onTap;
+  final Color surface;
 
   @override
   Widget build(BuildContext context) => Material(
-    color: KoleksiColors.surface,
+    color: surface,
     shape: HomeTheme.tileShape,
     clipBehavior: Clip.antiAlias,
     child: InkWell(
@@ -74,12 +103,7 @@ class _HomeTile extends StatelessWidget {
         padding: const EdgeInsets.all(14),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(icon, color: KoleksiColors.leaf),
-            const SizedBox(height: 8),
-            Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
-            if (subtitle case final text?) Text(text),
-          ],
+          children: children,
         ),
       ),
     ),

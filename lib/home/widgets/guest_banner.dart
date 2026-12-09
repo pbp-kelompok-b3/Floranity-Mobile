@@ -18,7 +18,7 @@ class GuestBanner extends StatelessWidget {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const HomeHeading('Rawat tanaman bersama Floranity'),
+        const HomeHeading('Rawat tanamanmu'),
         const SizedBox(height: 8),
         Wrap(
           spacing: 8,
@@ -32,7 +32,7 @@ class GuestBanner extends StatelessWidget {
           (
             Icons.local_florist_outlined,
             'Koleksi & Katalog',
-            'Kenali spesies dan simpan tanamanmu.',
+            'Simpan tanaman dan kenali spesies.',
           ),
           (
             Icons.water_drop_outlined,
@@ -42,15 +42,12 @@ class GuestBanner extends StatelessWidget {
           (
             Icons.forum_outlined,
             'Forum & Observasi Komunitas',
-            'Jelajahi ruang diskusi dan pengamatan tanaman.',
+            'Diskusi dan amati tanaman.',
           ),
-          (
-            Icons.person_outline,
-            'Akun',
-            'Kelola profil dan akses koleksi pribadimu.',
-          ),
+          (Icons.person_outline, 'Akun', 'Kelola profil dan koleksi.'),
         ])
           ListTile(
+            dense: true,
             contentPadding: EdgeInsets.zero,
             leading: Icon(icon, color: KoleksiColors.leaf),
             title: Text(title),

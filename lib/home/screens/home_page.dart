@@ -52,13 +52,13 @@ class HomePage extends StatelessWidget {
               (
                 icon: Icons.yard_outlined,
                 label: 'Katalog Spesies',
-                description: 'Kenali spesies dan kebutuhan perawatannya.',
+                description: 'Panduan merawat tanaman',
                 onTap: onCatalog,
               ),
               (
                 icon: Icons.forum_outlined,
                 label: 'Forum Komunitas',
-                description: 'Diskusi dan observasi tanaman.',
+                description: 'Diskusi dan observasi',
                 onTap: onForum,
               ),
             ],
@@ -183,7 +183,12 @@ class _DashboardState extends State<_Dashboard> {
           builder: (context, plants) => HomeLayout(
             onRefresh: _refresh,
             children: [
-              HomeGreeting(greeting: greeting, weather: _weather(schedule)),
+              HomeGreeting(
+                greeting: greeting,
+                weather: _weather(schedule),
+                initials: widget.profile.initials,
+                onAccount: home.onLogin,
+              ),
               TodayCareCard(
                 snapshot: schedule,
                 onLog: home.onLogCare,

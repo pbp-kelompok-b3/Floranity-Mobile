@@ -37,7 +37,6 @@ class HomeLayout extends StatelessWidget {
     return ColoredBox(
       color: KoleksiColors.paper,
       child: SafeArea(
-        top: false,
         child: onRefresh == null
             ? list
             : RefreshIndicator(onRefresh: onRefresh!, child: list),

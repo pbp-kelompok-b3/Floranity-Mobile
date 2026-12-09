@@ -25,8 +25,8 @@ class TodayCareCard extends StatelessWidget {
       AsyncSnapshot(hasError: true) => 'Jadwal gagal dimuat.',
       AsyncSnapshot(connectionState: ConnectionState.waiting) =>
         'Memuat jadwal hari ini…',
-      _ when entries.isEmpty => 'Belum ada jadwal penyiraman hari ini. Buka Jadwal untuk menyinkronkan rekomendasi cuaca.',
-      _ when pending.isEmpty => 'Penyiraman terjadwal hari ini sudah selesai.',
+      _ when entries.isEmpty => 'Belum ada jadwal penyiraman hari ini.',
+      _ when pending.isEmpty => 'Penyiraman hari ini selesai.',
       _ => '${pending.length} tanaman memiliki jadwal penyiraman.',
     };
     return HomePanel(
@@ -34,11 +34,23 @@ class TodayCareCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const HomeHeading('Perawatan hari ini'),
+          const Row(
+            children: [
+              CircleAvatar(
+                radius: 18,
+                backgroundColor: KoleksiColors.surface,
+                foregroundColor: KoleksiColors.leaf,
+                child: Icon(Icons.water_drop_outlined, size: 18),
+              ),
+              SizedBox(width: 10),
+              Expanded(child: HomeHeading('Perawatan hari ini')),
+            ],
+          ),
           const SizedBox(height: 8),
           Text(message),
-          for (final entry in pending.take(3))
+          for (final entry in pending.take(2))
             ListTile(
+              dense: true,
               contentPadding: EdgeInsets.zero,
               leading: const Icon(
                 Icons.water_drop_outlined,
@@ -50,14 +62,12 @@ class TodayCareCard extends StatelessWidget {
                   : Text(entry.recommendation),
             ),
           const SizedBox(height: 8),
-          const Text('Pemupukan dan pemangkasan bisa dicatat di Jurnal.'),
-          const SizedBox(height: 8),
           Wrap(
             spacing: 8,
             runSpacing: 8,
             children: [
               FilledButton(onPressed: onLog, child: const Text('Catat Log')),
-              OutlinedButton(
+              TextButton(
                 onPressed: onSchedule,
                 child: const Text('Lihat Jadwal'),
               ),

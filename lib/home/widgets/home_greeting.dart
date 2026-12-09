@@ -4,35 +4,78 @@ import '../../koleksi/theme/koleksi_theme.dart';
 import '../theme/home_theme.dart';
 
 class HomeGreeting extends StatelessWidget {
-  const HomeGreeting({super.key, required this.greeting, this.weather});
+  const HomeGreeting({
+    super.key,
+    required this.greeting,
+    this.weather,
+    this.initials,
+    this.onAccount,
+  });
 
   final String greeting;
   final String? weather;
+  final String? initials;
+  final VoidCallback? onAccount;
 
   @override
-  Widget build(BuildContext context) => Container(
-    width: double.infinity,
-    padding: const EdgeInsets.all(22),
-    decoration: HomeTheme.greetingDecoration,
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Icon(Icons.yard_outlined, color: KoleksiColors.leafLight),
-        const SizedBox(height: 12),
-        Text(
-          greeting,
-          style: Theme.of(context).textTheme.headlineSmall
-              ?.copyWith(color: Colors.white, fontWeight: FontWeight.bold),
-        ),
-        if (weather case final summary?) ...[
-          const SizedBox(height: 12),
-          Chip(
-            avatar: const Icon(Icons.cloud_outlined, size: 18),
-            label: Text(summary),
-            backgroundColor: KoleksiColors.leafLight,
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(
+        'Floranity',
+        style: Theme.of(context).textTheme.labelLarge
+            ?.copyWith(color: KoleksiColors.leaf, fontWeight: FontWeight.w700),
+      ),
+      const SizedBox(height: 6),
+      Row(
+        children: [
+          Expanded(
+            child: Text(
+              greeting,
+              style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                color: KoleksiColors.ink,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
           ),
+          if (onAccount != null) ...[
+            const SizedBox(width: 12),
+            IconButton.filledTonal(
+              tooltip: 'Buka akun',
+              onPressed: onAccount,
+              style: IconButton.styleFrom(
+                backgroundColor: HomeTheme.sage,
+                foregroundColor: KoleksiColors.leaf,
+              ),
+              icon: initials?.trim().isNotEmpty == true
+                  ? Text(
+                      initials!,
+                      style: const TextStyle(fontWeight: FontWeight.bold),
+                    )
+                  : const Icon(Icons.person_outline),
+            ),
+          ],
         ],
+      ),
+      if (weather case final summary?) ...[
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            const Icon(
+              Icons.cloud_outlined,
+              size: 17,
+              color: KoleksiColors.leaf,
+            ),
+            const SizedBox(width: 6),
+            Flexible(
+              child: Text(
+                summary,
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ),
+          ],
+        ),
       ],
-    ),
+    ],
   );
 }
