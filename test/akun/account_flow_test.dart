@@ -3,6 +3,8 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:floranity_mobile/akun/account_controller.dart';
+import 'package:floranity_mobile/akun/screens/edit_profile_screen.dart';
 import 'package:floranity_mobile/akun/services/account_api.dart';
 import 'package:floranity_mobile/akun/services/django_session.dart';
 import 'package:floranity_mobile/main.dart';
@@ -205,6 +207,43 @@ void main() {
       tester.widget<TextFormField>(fields.first).controller?.text,
       'pakis',
     );
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('the current profile photo can be selected for removal', (
+    tester,
+  ) async {
+    final client = MockClient((request) async {
+      final payload = request.url.path.endsWith('/csrf/')
+          ? {'csrfToken': 'test-csrf'}
+          : {
+              'user_id': 12,
+              'display_name': 'Pencinta pakis',
+              'bio': '',
+              'avatar_url': 'https://floranity.test/photo.jpg',
+              'joined_at': '2026-11-25T19:00:00+07:00',
+              'initials': 'P',
+            };
+      return http.Response(jsonEncode(payload), 200);
+    });
+    final account = AccountController(
+      AccountApi(
+        DjangoSession(baseUrl: 'https://floranity.test', client: client),
+      ),
+    );
+    addTearDown(account.dispose);
+    await account.login('pakis', 'Password-123');
+    await tester.pumpWidget(
+      MaterialApp(home: EditProfileScreen(account: account)),
+    );
+    await tester.pumpAndSettle();
+
+    final remove = find.widgetWithText(CheckboxListTile, 'Hapus foto profil');
+    await tester.ensureVisible(remove);
+    await tester.tap(remove);
+    await tester.pumpAndSettle();
+    expect(tester.widget<CheckboxListTile>(remove).value, isTrue);
+    expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 }

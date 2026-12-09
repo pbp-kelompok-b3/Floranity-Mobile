@@ -196,20 +196,23 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                       if (_errors['photo'] != null)
                         AccountNotice(_errors['photo']!, error: true),
                       if ((profile.avatarUrl ?? '').isNotEmpty)
-                        CheckboxListTile(
-                          contentPadding: EdgeInsets.zero,
-                          controlAffinity: ListTileControlAffinity.leading,
-                          title: const Text('Hapus foto profil'),
-                          value: _removePhoto,
-                          onChanged: busy || _picking
-                              ? null
-                              : (value) => setState(() {
-                                  _removePhoto = value ?? false;
-                                  if (_removePhoto) {
-                                    _photo = null;
-                                    _filename = null;
-                                  }
-                                }),
+                        Material(
+                          type: MaterialType.transparency,
+                          child: CheckboxListTile(
+                            contentPadding: EdgeInsets.zero,
+                            controlAffinity: ListTileControlAffinity.leading,
+                            title: const Text('Hapus foto profil'),
+                            value: _removePhoto,
+                            onChanged: busy || _picking
+                                ? null
+                                : (value) => setState(() {
+                                    _removePhoto = value ?? false;
+                                    if (_removePhoto) {
+                                      _photo = null;
+                                      _filename = null;
+                                    }
+                                  }),
+                          ),
                         ),
                       const SizedBox(height: 16),
                       AccountButton(
