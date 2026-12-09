@@ -34,7 +34,9 @@ class HomeGreeting extends StatelessWidget {
               greeting,
               style: Theme.of(context).textTheme.headlineMedium?.copyWith(
                 color: KoleksiColors.ink,
+                fontFamily: 'Manrope',
                 fontWeight: FontWeight.w800,
+                height: 1.12,
               ),
             ),
           ),
@@ -59,21 +61,34 @@ class HomeGreeting extends StatelessWidget {
       ),
       if (weather case final summary?) ...[
         const SizedBox(height: 8),
-        Row(
-          children: [
-            const Icon(
-              Icons.cloud_outlined,
-              size: 17,
-              color: KoleksiColors.leaf,
+        Align(
+          alignment: Alignment.centerLeft,
+          child: DecoratedBox(
+            decoration: const ShapeDecoration(
+              color: HomeTheme.iconSurface,
+              shape: StadiumBorder(),
             ),
-            const SizedBox(width: 6),
-            Flexible(
-              child: Text(
-                summary,
-                style: Theme.of(context).textTheme.bodySmall,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(
+                    Icons.cloud_outlined,
+                    size: 17,
+                    color: KoleksiColors.leaf,
+                  ),
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: Text(
+                      summary,
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ),
+                ],
               ),
             ),
-          ],
+          ),
         ),
       ],
     ],

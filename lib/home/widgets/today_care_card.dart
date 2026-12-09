@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../koleksi/theme/koleksi_theme.dart';
 import '../../schedule/schedule_api.dart';
-import 'home_panel.dart';
+import '../theme/home_theme.dart';
 
 class TodayCareCard extends StatelessWidget {
   const TodayCareCard({
@@ -29,32 +29,51 @@ class TodayCareCard extends StatelessWidget {
       _ when pending.isEmpty => 'Penyiraman hari ini selesai.',
       _ => '${pending.length} tanaman memiliki jadwal penyiraman.',
     };
-    return HomePanel(
-      tinted: true,
+    final textTheme = Theme.of(context).textTheme;
+    return Container(
+      decoration: HomeTheme.featuredDecoration,
+      padding: const EdgeInsets.all(18),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Row(
+          Row(
             children: [
-              CircleAvatar(
+              const CircleAvatar(
                 radius: 18,
-                backgroundColor: KoleksiColors.surface,
+                backgroundColor: HomeTheme.sage,
                 foregroundColor: KoleksiColors.leaf,
                 child: Icon(Icons.water_drop_outlined, size: 18),
               ),
-              SizedBox(width: 10),
-              Expanded(child: HomeHeading('Perawatan hari ini')),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Semantics(
+                  header: true,
+                  child: Text(
+                    'Perawatan hari ini',
+                    style: textTheme.titleLarge?.copyWith(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+              ),
             ],
           ),
           const SizedBox(height: 8),
-          Text(message),
+          Text(message, style: const TextStyle(color: HomeTheme.onFeatured)),
           for (final entry in pending.take(2))
             ListTile(
               dense: true,
               contentPadding: EdgeInsets.zero,
               leading: const Icon(
                 Icons.water_drop_outlined,
-                color: KoleksiColors.leaf,
+                color: HomeTheme.onFeatured,
+              ),
+              titleTextStyle: textTheme.titleSmall?.copyWith(
+                color: Colors.white,
+              ),
+              subtitleTextStyle: textTheme.bodySmall?.copyWith(
+                color: HomeTheme.onFeatured,
               ),
               title: Text(entry.plantName),
               subtitle: entry.recommendation.isEmpty
@@ -66,9 +85,17 @@ class TodayCareCard extends StatelessWidget {
             spacing: 8,
             runSpacing: 8,
             children: [
-              FilledButton(onPressed: onLog, child: const Text('Catat Log')),
+              FilledButton(
+                onPressed: onLog,
+                style: FilledButton.styleFrom(
+                  backgroundColor: HomeTheme.sage,
+                  foregroundColor: KoleksiColors.leafDark,
+                ),
+                child: const Text('Catat Log'),
+              ),
               TextButton(
                 onPressed: onSchedule,
+                style: TextButton.styleFrom(foregroundColor: Colors.white),
                 child: const Text('Lihat Jadwal'),
               ),
             ],

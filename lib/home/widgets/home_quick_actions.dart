@@ -49,35 +49,47 @@ class HomeQuickActions extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, constraints) => Wrap(
-      spacing: HomeTheme.gridSpacing,
-      runSpacing: HomeTheme.gridSpacing,
-      children: [
-        for (final (index, action) in actions.indexed)
-          SizedBox(
-            width: (constraints.maxWidth - HomeTheme.gridSpacing) / 2,
-            child: _HomeTile(
-              onTap: action.onTap,
-              surface: HomeTheme
-                  .actionSurfaces[index % HomeTheme.actionSurfaces.length],
-              children: [
-                Icon(action.icon, color: KoleksiColors.leaf, size: 20),
-                const SizedBox(height: 8),
-                Text(
-                  action.label,
-                  style: Theme.of(context).textTheme.labelLarge
-                      ?.copyWith(fontWeight: FontWeight.w700),
-                ),
-                if (action.description case final description?)
-                  Text(
-                    description,
-                    style: Theme.of(context).textTheme.bodySmall,
+    builder: (context, constraints) {
+      final columns = constraints.maxWidth >= 600 && actions.length >= 4
+          ? 4
+          : 2;
+      final width =
+          (constraints.maxWidth - HomeTheme.gridSpacing * (columns - 1)) /
+          columns;
+      return Wrap(
+        spacing: HomeTheme.gridSpacing,
+        runSpacing: HomeTheme.gridSpacing,
+        children: [
+          for (final action in actions)
+            SizedBox(
+              width: width,
+              child: _HomeTile(
+                onTap: action.onTap,
+                surface: KoleksiColors.surface,
+                children: [
+                  CircleAvatar(
+                    radius: 17,
+                    backgroundColor: HomeTheme.iconSurface,
+                    foregroundColor: KoleksiColors.leaf,
+                    child: Icon(action.icon, size: 19),
                   ),
-              ],
+                  const SizedBox(height: 8),
+                  Text(
+                    action.label,
+                    style: Theme.of(context).textTheme.labelLarge
+                        ?.copyWith(fontWeight: FontWeight.w700),
+                  ),
+                  if (action.description case final description?)
+                    Text(
+                      description,
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                ],
+              ),
             ),
-          ),
-      ],
-    ),
+        ],
+      );
+    },
   );
 }
 

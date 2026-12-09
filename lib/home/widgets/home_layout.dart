@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../../koleksi/theme/koleksi_theme.dart';
 import '../theme/home_theme.dart';
 
 class HomeLayout extends StatelessWidget {
@@ -35,7 +34,7 @@ class HomeLayout extends StatelessWidget {
       ],
     );
     return ColoredBox(
-      color: KoleksiColors.paper,
+      color: HomeTheme.canvas,
       child: SafeArea(
         child: onRefresh == null
             ? list
