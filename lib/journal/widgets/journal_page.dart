@@ -371,17 +371,36 @@ class _JournalViewState extends State<_JournalView> {
 
   Widget _content(BuildContext context) {
     final controls = <Widget>[
-      TextField(
-        controller: _search,
-        enabled: !_busy,
-        textInputAction: TextInputAction.search,
-        onSubmitted: (_) => _applyFilters(),
-        decoration: InputDecoration(
-          labelText: 'Cari catatan',
-          suffixIcon: IconButton(
-            tooltip: 'Cari',
-            onPressed: _busy ? null : _applyFilters,
-            icon: const Icon(Icons.search),
+      ValueListenableBuilder<TextEditingValue>(
+        valueListenable: _search,
+        builder: (context, value, _) => TextField(
+          controller: _search,
+          enabled: !_busy,
+          textInputAction: TextInputAction.search,
+          onSubmitted: (_) => _applyFilters(),
+          decoration: InputDecoration(
+            labelText: 'Cari catatan',
+            suffixIcon: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (value.text.isNotEmpty)
+                  IconButton(
+                    tooltip: 'Hapus pencarian',
+                    onPressed: _busy
+                        ? null
+                        : () {
+                            _search.clear();
+                            _applyFilters();
+                          },
+                    icon: const Icon(Icons.close),
+                  ),
+                IconButton(
+                  tooltip: 'Cari',
+                  onPressed: _busy ? null : _applyFilters,
+                  icon: const Icon(Icons.search),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -451,7 +470,13 @@ class _JournalViewState extends State<_JournalView> {
                 _filteredResults
                     ? 'Tidak ada catatan yang cocok.'
                     : 'Belum ada catatan jurnal.',
+                textAlign: TextAlign.center,
               ),
+              if (_filteredResults)
+                TextButton(
+                  onPressed: _resetFilters,
+                  child: const Text('Atur ulang filter'),
+                ),
             ],
           ),
         ),
@@ -460,7 +485,7 @@ class _JournalViewState extends State<_JournalView> {
       onRefresh: _refresh,
       child: ListView.builder(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(16, 24, 16, 88),
+        padding: EdgeInsets.fromLTRB(16, 16, 16, _canCreate ? 100 : 24),
         itemCount: _logs.length + 1,
         itemBuilder: (context, index) {
           if (index == 0) {
