@@ -115,6 +115,8 @@ void main() {
     );
     await tester.pumpWidget(MyApp(accountApi: api));
     await tester.pumpAndSettle();
+    await tester.tap(find.text('Start your plant Journey'));
+    await tester.pumpAndSettle();
 
     Future<void> tap(String label) async {
       final target = find.text(label).hitTestable();
@@ -209,6 +211,8 @@ void main() {
       DjangoSession(baseUrl: 'https://floranity.test', client: client),
     );
     await tester.pumpWidget(MyApp(accountApi: api));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Start your plant Journey'));
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Akun').hitTestable());
