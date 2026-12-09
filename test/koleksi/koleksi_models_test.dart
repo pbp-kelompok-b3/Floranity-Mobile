@@ -1,96 +1,33 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:floranity_mobile/koleksi/config/koleksi_config.dart';
 import 'package:floranity_mobile/koleksi/models/katalog_response.dart';
 import 'package:floranity_mobile/koleksi/models/spesies.dart';
 import 'package:floranity_mobile/koleksi/models/tanaman.dart';
+import 'package:floranity_mobile/koleksi/widgets/koleksi_ui_helpers.dart';
 
 void main() {
-  group('KoleksiConfig', () {
-    test('resolveBaseUrl prioritizes API_BASE_URL over FLORANITY_BASE_URL', () {
-      expect(
-        KoleksiConfig.resolveBaseUrl(
-          apiBaseUrl: 'https://api.floranity.test/api/v1/',
-          floranityBaseUrl: 'https://fallback.floranity.test',
-        ),
-        'https://api.floranity.test',
-      );
-      expect(
-        KoleksiConfig.resolveBaseUrl(
-          apiBaseUrl: '',
-          floranityBaseUrl: 'http://127.0.0.1:8000///',
-        ),
-        'http://127.0.0.1:8000',
-      );
-    });
-
-    test('resolveBaseUrl uses platform defaults when env values are empty', () {
-      expect(
-        KoleksiConfig.resolveBaseUrl(
-          apiBaseUrl: '',
-          floranityBaseUrl: '',
-          isWeb: true,
-        ),
-        'http://localhost:8000',
-      );
-      expect(
-        KoleksiConfig.resolveBaseUrl(
-          apiBaseUrl: '',
-          floranityBaseUrl: '',
-          isWeb: false,
-          platform: TargetPlatform.android,
-        ),
-        'http://10.0.2.2:8000',
-      );
-      expect(
-        KoleksiConfig.resolveBaseUrl(
-          apiBaseUrl: '',
-          floranityBaseUrl: '',
-          isWeb: false,
-          platform: TargetPlatform.windows,
-        ),
-        'http://127.0.0.1:8000',
-      );
-    });
-
-    test('apiUri and resolveMediaUrl build valid API and media URLs', () {
-      final listUri = KoleksiConfig.apiUri(
-        '/koleksi/',
-        baseUrlOverride: 'https://floranity.example.com/',
-      );
-      expect(
-        listUri.toString(),
-        'https://floranity.example.com/api/v1/koleksi/',
-      );
-
-      final searchUri = KoleksiConfig.apiUri(
-        'katalog/',
-        queryParameters: {'q': 'monstera', 'page': '2'},
-        baseUrlOverride: 'https://floranity.example.com/api/v1',
-      );
-      expect(
-        searchUri.toString(),
-        'https://floranity.example.com/api/v1/katalog/?q=monstera&page=2',
-      );
-
-      expect(
-        KoleksiConfig.resolveMediaUrl(
-          '/media/tanaman/monstera.jpg',
-          baseUrlOverride: 'http://10.0.2.2:8000/',
-        ),
-        'http://10.0.2.2:8000/media/tanaman/monstera.jpg',
-      );
-      expect(
-        KoleksiConfig.resolveMediaUrl('https://cdn.example.com/a.jpg'),
-        'https://cdn.example.com/a.jpg',
-      );
-      expect(KoleksiConfig.resolveMediaUrl('   '), '');
-    });
+  group('resolveKoleksiMediaUrl', () {
+    test(
+      'resolves relative media paths, preserves http URLs, and trims empty',
+      () {
+        expect(
+          resolveKoleksiMediaUrl(
+            '/media/tanaman/monstera.jpg',
+            baseUrl: Uri.parse('http://10.0.2.2:8000/'),
+          ),
+          'http://10.0.2.2:8000/media/tanaman/monstera.jpg',
+        );
+        expect(
+          resolveKoleksiMediaUrl('https://cdn.example.com/a.jpg'),
+          'https://cdn.example.com/a.jpg',
+        );
+        expect(resolveKoleksiMediaUrl('   '), '');
+      },
+    );
   });
 
   group('Tanaman', () {
     test(
-      'fromJson, toJson, toPayloadJson, copyWith, and preview conversion',
+      'fromJson, toJson, toPayloadJson, and copyWith handle full payload',
       () {
         final json = <String, dynamic>{
           'id': 12,

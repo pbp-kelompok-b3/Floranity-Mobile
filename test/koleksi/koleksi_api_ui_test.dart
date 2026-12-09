@@ -3,19 +3,19 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
-import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:floranity_mobile/akun/account_controller.dart';
+import 'package:floranity_mobile/akun/services/account_api.dart';
 import 'package:floranity_mobile/journal/widgets/journal_page.dart';
 import 'package:floranity_mobile/koleksi/koleksi_page.dart';
 import 'package:floranity_mobile/koleksi/screens/tanaman_detail_screen.dart';
 import 'package:floranity_mobile/koleksi/screens/tanaman_form_screen.dart';
-import 'package:floranity_mobile/koleksi/services/koleksi_api_client.dart';
+
+import 'koleksi_test_fixtures.dart';
 
 void main() {
-  const baseUrl = 'https://floranity.test';
-
   testWidgets(
-    'Guest view shows login card without FAB, then loads collection after sign-in',
+    'Guest view shows login prompt without FAB, signs in via AuthScreen, then loads collection',
     (tester) async {
       SharedPreferences.setMockInitialValues(<String, Object>{});
       tester.view.physicalSize = const Size(420, 844);
@@ -23,49 +23,71 @@ void main() {
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
 
-      final apiClient = KoleksiApiClient(
-        httpClient: MockClient((request) async {
-          if (request.url.path == '/api/v1/auth/token/' &&
-              request.method == 'POST') {
-            return http.Response(jsonEncode({'token': 'tok-123'}), 200);
-          }
-          if (request.url.path == '/api/v1/koleksi/' &&
-              request.method == 'GET') {
-            expect(request.headers['Authorization'], 'Token tok-123');
-            return http.Response(
-              jsonEncode([
-                {
-                  'id': 1,
-                  'nama_panggilan': 'Monstera API',
-                  'nama_ilmiah': 'Monstera deliciosa',
-                  'lokasi': 'Ruang belajar',
-                  'jumlah_jurnal': 2,
-                },
-              ]),
-              200,
-            );
-          }
-          if (request.url.path == '/api/v1/auth/logout/' &&
-              request.method == 'POST') {
-            return http.Response('', 204);
-          }
-          return http.Response('', 404);
-        }),
-        baseUrlOverride: baseUrl,
-      );
+      final profile = mockProfileJson(userId: 7, username: 'rama');
+      final session = createMockSession((request) async {
+        if (request.url.path == '/api/v1/akun/login/' &&
+            request.method == 'POST') {
+          return http.Response(
+            jsonEncode(profile),
+            200,
+            headers: {
+              'content-type': 'application/json',
+              'set-cookie': 'csrftoken=test-csrf; Path=/, sessionid=ses-123; HttpOnly; Path=/',
+            },
+          );
+        }
+        if (request.url.path == '/api/v1/akun/me/' && request.method == 'GET') {
+          expect(request.headers['Cookie'], contains('sessionid=ses-123'));
+          return http.Response(
+            jsonEncode(profile),
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        if (request.url.path == '/api/v1/koleksi/' && request.method == 'GET') {
+          expect(request.headers['Cookie'], contains('sessionid=ses-123'));
+          return http.Response(
+            jsonEncode([
+              {
+                'id': 1,
+                'nama_panggilan': 'Monstera API',
+                'nama_ilmiah': 'Monstera deliciosa',
+                'lokasi': 'Ruang belajar',
+                'jumlah_jurnal': 2,
+              },
+            ]),
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        if (request.url.path == '/api/v1/akun/logout/' &&
+            request.method == 'POST') {
+          return http.Response(
+            '',
+            204,
+            headers: {'set-cookie': 'sessionid=""; Max-Age=0; Path=/'},
+          );
+        }
+        return http.Response('', 404);
+      });
+      final account = AccountController(AccountApi(session));
+      addTearDown(account.dispose);
 
-      await tester.pumpWidget(
-        MaterialApp(home: KoleksiPage(apiClient: apiClient)),
-      );
+      await tester.pumpWidget(MaterialApp(home: KoleksiPage(account: account)));
       await tester.pumpAndSettle();
 
       expect(find.text('Masuk untuk kelola koleksimu'), findsOneWidget);
       expect(find.text('Tambah tanaman'), findsNothing);
 
+      await tester.tap(find.widgetWithText(FilledButton, 'Masuk'));
+      await tester.pumpAndSettle();
+
       final fields = find.byType(TextFormField);
       await tester.enterText(fields.at(0), 'rama');
       await tester.enterText(fields.at(1), 'secret123');
-      await tester.tap(find.widgetWithText(FilledButton, 'Masuk'));
+      final submitButton = find.widgetWithText(FilledButton, 'Masuk');
+      await tester.ensureVisible(submitButton);
+      await tester.tap(submitButton);
       await tester.pumpAndSettle();
 
       expect(find.text('Masuk sebagai @rama'), findsOneWidget);
@@ -83,10 +105,7 @@ void main() {
   testWidgets(
     'Authenticated KoleksiPage supports create, sort, debounced search, delete, and Journal handoff',
     (tester) async {
-      SharedPreferences.setMockInitialValues(<String, Object>{
-        'floranity_koleksi_auth_token_v1': 'tok-auth',
-        'floranity_koleksi_auth_username_v1': 'rama',
-      });
+      SharedPreferences.setMockInitialValues(<String, Object>{});
       tester.view.physicalSize = const Size(420, 844);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetPhysicalSize);
@@ -113,8 +132,8 @@ void main() {
       final recordedGetQueries = <Map<String, String>>[];
       var deletedId = -1;
 
-      final apiClient = KoleksiApiClient(
-        httpClient: MockClient((request) async {
+      final account = await createSignedInAccount(
+        handler: (request) async {
           if (request.url.path == '/api/v1/koleksi/' &&
               request.method == 'GET') {
             recordedGetQueries.add(request.url.queryParameters);
@@ -136,7 +155,11 @@ void main() {
                 ),
               );
             }
-            return http.Response(jsonEncode(list), 200);
+            return http.Response(
+              jsonEncode(list),
+              200,
+              headers: {'content-type': 'application/json'},
+            );
           }
           if (request.url.path == '/api/v1/koleksi/' &&
               request.method == 'POST') {
@@ -155,7 +178,11 @@ void main() {
               'jumlah_jurnal': 0,
             };
             serverPlants.insert(0, created);
-            return http.Response(jsonEncode(created), 201);
+            return http.Response(
+              jsonEncode(created),
+              201,
+              headers: {'content-type': 'application/json'},
+            );
           }
           if (request.url.path.startsWith('/api/v1/koleksi/') &&
               request.method == 'DELETE') {
@@ -166,14 +193,26 @@ void main() {
             serverPlants.removeWhere((item) => item['id'] == id);
             return http.Response('', 204);
           }
+          if (request.url.path == '/api/v1/journal/choices/') {
+            return http.Response(
+              jsonEncode({}),
+              200,
+              headers: {'content-type': 'application/json'},
+            );
+          }
+          if (request.url.path == '/api/v1/journal/') {
+            return http.Response(
+              jsonEncode([]),
+              200,
+              headers: {'content-type': 'application/json'},
+            );
+          }
           return http.Response('', 404);
-        }),
-        baseUrlOverride: baseUrl,
+        },
       );
+      addTearDown(account.dispose);
 
-      await tester.pumpWidget(
-        MaterialApp(home: KoleksiPage(apiClient: apiClient)),
-      );
+      await tester.pumpWidget(MaterialApp(home: KoleksiPage(account: account)));
       await tester.pumpAndSettle();
 
       expect(find.text('Zamioculcas Sudut'), findsOneWidget);
@@ -210,7 +249,7 @@ void main() {
       expect(find.text('Anggrek Balkon'), findsOneWidget);
       expect(find.text('Basil Dapur'), findsNothing);
 
-      // 4. Buka detail tanaman -> cek link ke JournalPage.
+      // 4. Buka detail tanaman -> cek handoff ke JournalPage dengan sesi yang sama.
       await tester.ensureVisible(find.text('Anggrek Balkon'));
       await tester.tap(find.text('Anggrek Balkon'));
       await tester.pumpAndSettle();
@@ -222,6 +261,7 @@ void main() {
       await tester.tap(find.text('Buka di modul Jurnal'));
       await tester.pumpAndSettle();
       expect(find.byType(JournalPage), findsOneWidget);
+      expect(find.text('Catatan terbaru tampil lebih dulu.'), findsOneWidget);
 
       await tester.pageBack();
       await tester.pumpAndSettle();

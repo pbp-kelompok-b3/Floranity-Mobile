@@ -2,7 +2,6 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
-import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:floranity_mobile/koleksi/models/katalog_response.dart';
 import 'package:floranity_mobile/koleksi/models/spesies.dart';
@@ -10,70 +9,14 @@ import 'package:floranity_mobile/koleksi/models/tanaman.dart';
 import 'package:floranity_mobile/koleksi/services/koleksi_api_client.dart';
 import 'package:floranity_mobile/koleksi/services/koleksi_cache.dart';
 
+import 'koleksi_test_fixtures.dart';
+
 void main() {
-  const baseUrl = 'https://floranity.test';
-
   group('KoleksiApiClient', () {
-    test('login returns token and handles validation errors', () async {
-      final mockClient = MockClient((request) async {
-        expect(request.method, 'POST');
-        expect(request.url.toString(), '$baseUrl/api/v1/auth/token/');
-        final body = jsonDecode(request.body) as Map<String, dynamic>;
-        if (body['username'] == 'rama' && body['password'] == 'rahasia') {
-          return http.Response(jsonEncode({'token': 'abc123token'}), 200);
-        }
-        return http.Response(
-          jsonEncode({
-            'non_field_errors': ['Unable to log in with provided credentials.'],
-          }),
-          400,
-        );
-      });
-
-      final client = KoleksiApiClient(
-        httpClient: mockClient,
-        baseUrlOverride: baseUrl,
-      );
-
-      final token = await client.login(username: ' rama ', password: 'rahasia');
-      expect(token, 'abc123token');
-
-      await expectLater(
-        () => client.login(username: 'rama', password: 'salah'),
-        throwsA(
-          isA<KoleksiApiException>()
-              .having((e) => e.statusCode, 'statusCode', 400)
-              .having(
-                (e) => e.fieldErrors['non_field_errors'],
-                'non_field_errors',
-                isNotEmpty,
-              ),
-        ),
-      );
-    });
-
-    test('logout sends Authorization header and accepts 204', () async {
-      final mockClient = MockClient((request) async {
-        expect(request.method, 'POST');
-        expect(request.url.toString(), '$baseUrl/api/v1/auth/logout/');
-        expect(request.headers['Authorization'], 'Token tok999');
-        return http.Response('', 204);
-      });
-
-      final client = KoleksiApiClient(
-        httpClient: mockClient,
-        baseUrlOverride: baseUrl,
-        tokenProvider: () => 'tok999',
-      );
-
-      await client.logout();
-    });
-
     test(
       'fetchKatalog and fetchKatalogDetail query public catalog endpoints',
       () async {
-        final mockClient = MockClient((request) async {
-          expect(request.headers.containsKey('Authorization'), isFalse);
+        final session = createMockSession((request) async {
           if (request.url.path == '/api/v1/katalog/') {
             expect(request.url.queryParameters, <String, String>{
               'page': '2',
@@ -107,11 +50,9 @@ void main() {
             404,
           );
         });
+        addTearDown(session.close);
 
-        final client = KoleksiApiClient(
-          httpClient: mockClient,
-          baseUrlOverride: baseUrl,
-        );
+        final client = KoleksiApiClient(session);
 
         final list = await client.fetchKatalog(
           query: ' monstera ',
@@ -141,10 +82,12 @@ void main() {
     );
 
     test(
-      'koleksi CRUD methods send expected auth, params, and payloads',
+      'koleksi CRUD methods send expected params, CSRF headers, and payloads',
       () async {
-        final mockClient = MockClient((request) async {
-          expect(request.headers['Authorization'], 'Token user-token');
+        final session = createMockSession((request) async {
+          if (request.method != 'GET') {
+            expect(request.headers['X-CSRFToken'], 'test-csrf');
+          }
           if (request.method == 'GET' &&
               request.url.path == '/api/v1/koleksi/') {
             expect(request.url.queryParameters, <String, String>{
@@ -155,13 +98,6 @@ void main() {
               jsonEncode([
                 {'id': 5, 'nama_panggilan': 'Basil dapur', 'jumlah_jurnal': 2},
               ]),
-              200,
-            );
-          }
-          if (request.method == 'GET' &&
-              request.url.path == '/api/v1/koleksi/5/') {
-            return http.Response(
-              jsonEncode({'id': 5, 'nama_panggilan': 'Basil dapur'}),
               200,
             );
           }
@@ -194,19 +130,13 @@ void main() {
           }
           return http.Response('', 404);
         });
+        addTearDown(session.close);
 
-        final client = KoleksiApiClient(
-          httpClient: mockClient,
-          baseUrlOverride: baseUrl,
-          tokenProvider: () => 'user-token',
-        );
+        final client = KoleksiApiClient(session);
 
         final items = await client.fetchKoleksi(query: 'basil', urut: 'nama');
         expect(items, hasLength(1));
         expect(items.first.jumlahJurnal, 2);
-
-        final detail = await client.fetchTanamanDetail(5);
-        expect(detail.namaPanggilan, 'Basil dapur');
 
         final created = await client.createTanaman(
           const Tanaman(spesiesId: 4, namaPanggilan: 'Basil baru'),
@@ -231,104 +161,112 @@ void main() {
       },
     );
 
-    test(
-      'maps 401, 403, 400 field errors, 500, and network exceptions',
-      () async {
-        var mode = '401';
-        final mockClient = MockClient((request) async {
-          switch (mode) {
-            case '401':
-              return http.Response(
-                jsonEncode({'detail': 'Invalid token.'}),
-                401,
-              );
-            case '403':
-              return http.Response(jsonEncode({'detail': 'Forbidden'}), 403);
-            case '400':
-              return http.Response(
-                jsonEncode({
-                  'nama_panggilan': ['Nama panggilan tidak boleh kosong.'],
-                }),
-                400,
-              );
-            case '500':
-              return http.Response('Server Error', 500);
-            default:
-              throw http.ClientException('Socket closed');
-          }
-        });
+    test('maps 401, 403 unauthenticated/forbidden, 400 field errors, 500, and network exceptions', () async {
+      var mode = '401';
+      final session = createMockSession((request) async {
+        switch (mode) {
+          case '401':
+            return http.Response(jsonEncode({'detail': 'Invalid token.'}), 401);
+          case '403-unauth':
+            return http.Response(
+              jsonEncode({
+                'detail': 'Authentication credentials were not provided.',
+              }),
+              403,
+            );
+          case '403':
+            return http.Response(jsonEncode({'detail': 'Forbidden'}), 403);
+          case '400':
+            return http.Response(
+              jsonEncode({
+                'nama_panggilan': ['Nama panggilan tidak boleh kosong.'],
+              }),
+              400,
+            );
+          case '500':
+            return http.Response('Server Error', 500);
+          default:
+            throw http.ClientException('Socket closed');
+        }
+      });
+      addTearDown(session.close);
 
-        final client = KoleksiApiClient(
-          httpClient: mockClient,
-          baseUrlOverride: baseUrl,
-        );
+      final client = KoleksiApiClient(session);
 
-        await expectLater(
-          () => client.fetchKoleksi(),
-          throwsA(
-            isA<KoleksiApiException>().having(
-              (e) => e.isUnauthorized,
-              'isUnauthorized',
-              true,
-            ),
+      await expectLater(
+        () => client.fetchKoleksi(),
+        throwsA(
+          isA<KoleksiApiException>().having(
+            (e) => e.isUnauthorized,
+            'isUnauthorized',
+            true,
           ),
-        );
+        ),
+      );
 
-        mode = '403';
-        await expectLater(
-          () => client.fetchTanamanDetail(1),
-          throwsA(
-            isA<KoleksiApiException>().having(
-              (e) => e.isForbidden,
-              'isForbidden',
-              true,
-            ),
-          ),
-        );
+      mode = '403-unauth';
+      await expectLater(
+        () => client.fetchKoleksi(),
+        throwsA(
+          isA<KoleksiApiException>()
+              .having((e) => e.isUnauthorized, 'isUnauthorized', true)
+              .having((e) => e.isForbidden, 'isForbidden', false),
+        ),
+      );
 
-        mode = '400';
-        await expectLater(
-          () => client.createTanaman(const Tanaman(namaPanggilan: '')),
-          throwsA(
-            isA<KoleksiApiException>().having(
-              (e) => e.fieldErrors['nama_panggilan'],
-              'nama_panggilan error',
-              ['Nama panggilan tidak boleh kosong.'],
-            ),
-          ),
-        );
+      mode = '403';
+      await expectLater(
+        () => client.deleteTanaman(1),
+        throwsA(
+          isA<KoleksiApiException>()
+              .having((e) => e.isForbidden, 'isForbidden', true)
+              .having((e) => e.isUnauthorized, 'isUnauthorized', false),
+        ),
+      );
 
-        mode = '500';
-        await expectLater(
-          () => client.fetchKatalog(),
-          throwsA(
-            isA<KoleksiApiException>().having(
-              (e) => e.statusCode,
-              'statusCode',
-              500,
-            ),
+      mode = '400';
+      await expectLater(
+        () => client.createTanaman(const Tanaman(namaPanggilan: '')),
+        throwsA(
+          isA<KoleksiApiException>().having(
+            (e) => e.fieldErrors['nama_panggilan'],
+            'nama_panggilan error',
+            ['Nama panggilan tidak boleh kosong.'],
           ),
-        );
+        ),
+      );
 
-        mode = 'network';
-        await expectLater(
-          () => client.fetchKatalog(),
-          throwsA(
-            isA<KoleksiApiException>().having(
-              (e) => e.statusCode,
-              'statusCode',
-              isNull,
-            ),
+      mode = '500';
+      await expectLater(
+        () => client.fetchKatalog(),
+        throwsA(
+          isA<KoleksiApiException>().having(
+            (e) => e.statusCode,
+            'statusCode',
+            500,
           ),
-        );
-      },
-    );
+        ),
+      );
+
+      mode = 'network';
+      await expectLater(
+        () => client.fetchKatalog(),
+        throwsA(
+          isA<KoleksiApiException>().having(
+            (e) => e.statusCode,
+            'statusCode',
+            isNull,
+          ),
+        ),
+      );
+    });
   });
 
   group('KoleksiCache', () {
-    test('saves, loads, and clears koleksi & katalog cache safely', () async {
+    test('saves, loads, scopes by account, and clears koleksi & katalog cache safely', () async {
       SharedPreferences.setMockInitialValues(<String, Object>{});
-      final cache = KoleksiCache();
+      String? activeScope = 'https://floranity.test:1';
+      final cache = KoleksiCache(accountScope: () => activeScope);
 
       await cache.saveKoleksi(const <Tanaman>[
         Tanaman(id: 1, namaPanggilan: 'Monstera meja', jumlahJurnal: 3),
@@ -336,8 +274,11 @@ void main() {
       final loadedKoleksi = await cache.loadKoleksi();
       expect(loadedKoleksi, hasLength(1));
       expect(loadedKoleksi.first.namaPanggilan, 'Monstera meja');
-      expect(await cache.loadKoleksiUpdatedAt(), isNotNull);
 
+      activeScope = 'https://floranity.test:2';
+      expect(await cache.loadKoleksi(), isEmpty);
+
+      activeScope = 'https://floranity.test:1';
       await cache.saveKatalog(
         const KatalogListResponse(
           halaman: 1,
@@ -348,14 +289,13 @@ void main() {
       final loadedKatalog = await cache.loadKatalog();
       expect(loadedKatalog, isNotNull);
       expect(loadedKatalog!.results.single.namaUmum, 'Monstera');
-      expect(await cache.loadKatalogUpdatedAt(), isNotNull);
 
       await cache.clearKoleksi();
       expect(await cache.loadKoleksi(), isEmpty);
       expect(await cache.loadKatalog(), isNotNull);
 
       SharedPreferences.setMockInitialValues(<String, Object>{
-        'floranity_koleksi_cache_v1': '{corrupt-json',
+        'floranity_koleksi_cache_v1:https://floranity.test:1': '{corrupt-json',
         'floranity_katalog_cache_v1': '[1,2,3]',
       });
       expect(await cache.loadKoleksi(), isEmpty);

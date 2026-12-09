@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:floranity_mobile/koleksi/models/koleksi_preview_data.dart';
 import 'package:floranity_mobile/koleksi/screens/tanaman_detail_screen.dart';
+
+import 'koleksi_test_fixtures.dart';
 
 void main() {
   testWidgets(
