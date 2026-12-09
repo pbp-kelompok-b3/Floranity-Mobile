@@ -1,4 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:floranity_mobile/akun/account_controller.dart';
+import 'package:floranity_mobile/akun/screens/profile_screen.dart';
+import 'package:floranity_mobile/akun/services/account_api.dart';
+import 'package:floranity_mobile/akun/services/django_session.dart';
 import 'package:floranity_mobile/akun/akun_page.dart';
 import 'package:floranity_mobile/forum/forum_page.dart';
 import 'package:floranity_mobile/journal/widgets/journal_page.dart';
@@ -9,17 +14,36 @@ void main() {
 }
 
 class MyApp extends StatelessWidget {
-  const MyApp({super.key});
+  const MyApp({super.key, this.accountApi});
+
+  final AccountApi? accountApi;
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Floranity',
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: Colors.green),
-        useMaterial3: true,
+    return ChangeNotifierProvider(
+      create: (_) =>
+          AccountController(accountApi ?? AccountApi(DjangoSession())),
+      child: Builder(
+        builder: (context) => MaterialApp(
+          title: 'Floranity',
+          theme: ThemeData(
+            colorScheme: ColorScheme.fromSeed(seedColor: Colors.green),
+            useMaterial3: true,
+          ),
+          home: const MainNavigationPage(),
+          onGenerateRoute: (settings) {
+            final path = Uri.tryParse(settings.name ?? '')?.pathSegments ?? [];
+            if (path.length != 2 || path.first != 'profil') return null;
+            final userId = int.tryParse(path.last);
+            if (userId == null || userId < 1) return null;
+            final api = context.read<AccountController>().api;
+            return MaterialPageRoute<void>(
+              settings: settings,
+              builder: (_) => PublicProfileScreen(api: api, userId: userId),
+            );
+          },
+        ),
       ),
-      home: const MainNavigationPage(),
     );
   }
 }
@@ -34,12 +58,7 @@ class MainNavigationPage extends StatefulWidget {
 class _MainNavigationPageState extends State<MainNavigationPage> {
   int _selectedIndex = 0;
 
-  static const List<String> _titles = [
-    'Koleksi',
-    'Jurnal',
-    'Forum',
-    'Akun',
-  ];
+  static const List<String> _titles = ['Koleksi', 'Jurnal', 'Forum', 'Akun'];
 
   static const List<Widget> _pages = [
     KoleksiPage(),
@@ -51,9 +70,7 @@ class _MainNavigationPageState extends State<MainNavigationPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: Text(_titles[_selectedIndex]),
-      ),
+      appBar: AppBar(title: Text(_titles[_selectedIndex])),
       body: IndexedStack(index: _selectedIndex, children: _pages),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _selectedIndex,

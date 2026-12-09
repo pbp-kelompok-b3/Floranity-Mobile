@@ -1,14 +1,17 @@
 import 'package:flutter/foundation.dart';
+import 'package:floranity_mobile/akun/account_controller.dart';
+import 'package:floranity_mobile/akun/services/account_api.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:floranity_mobile/koleksi/services/koleksi_api_client.dart';
 import 'package:floranity_mobile/koleksi/services/koleksi_cache.dart';
 
 /// State autentikasi berbasis DRF Token yang disimpan di `SharedPreferences`
-/// secara mandiri di modul koleksi.
+/// untuk pemakaian mandiri, atau sesi Django bersama di navigasi utama.
 class KoleksiAuthState extends ChangeNotifier {
   KoleksiAuthState({
     KoleksiApiClient? apiClient,
     this.cache,
+    this.account,
     Future<SharedPreferences> Function()? preferencesProvider,
     String? initialToken,
     String? initialUsername,
@@ -16,6 +19,7 @@ class KoleksiAuthState extends ChangeNotifier {
            preferencesProvider ?? SharedPreferences.getInstance,
        _ownsClient = apiClient == null {
     _apiClient = apiClient ?? KoleksiApiClient(tokenProvider: () => _token);
+    account?.addListener(notifyListeners);
     final trimmedToken = (initialToken ?? '').trim();
     if (trimmedToken.isNotEmpty) {
       _token = trimmedToken;
@@ -29,6 +33,7 @@ class KoleksiAuthState extends ChangeNotifier {
   static const String usernameStorageKey = 'floranity_koleksi_auth_username_v1';
 
   final KoleksiCache? cache;
+  final AccountController? account;
   final Future<SharedPreferences> Function() _preferencesProvider;
   final bool _ownsClient;
   late final KoleksiApiClient _apiClient;
@@ -40,14 +45,16 @@ class KoleksiAuthState extends ChangeNotifier {
   String? _errorMessage;
 
   String? get token => _token;
-  String? get username => _username;
-  bool get isAuthenticated => (_token ?? '').isNotEmpty;
-  bool get isBusy => _isBusy;
-  bool get isInitialized => _isInitialized;
-  String? get errorMessage => _errorMessage;
+  String? get username => account?.profile?.username ?? _username;
+  bool get isAuthenticated =>
+      account != null ? account!.profile != null : (_token ?? '').isNotEmpty;
+  bool get isBusy => account?.busy ?? _isBusy;
+  bool get isInitialized => account != null || _isInitialized;
+  String? get errorMessage => _errorMessage ?? account?.sessionNotice;
 
   /// Memulihkan sesi token dan username dari penyimpanan lokal.
   Future<void> restoreSession() async {
+    if (account != null) return;
     try {
       final prefs = await _preferencesProvider();
       final savedToken = (prefs.getString(tokenStorageKey) ?? '').trim();
@@ -81,6 +88,10 @@ class KoleksiAuthState extends ChangeNotifier {
     notifyListeners();
 
     try {
+      if (account != null) {
+        await account!.login(cleanUsername, password);
+        return true;
+      }
       final newToken = await _apiClient.login(
         username: cleanUsername,
         password: password,
@@ -96,6 +107,9 @@ class KoleksiAuthState extends ChangeNotifier {
       _username = cleanUsername;
       _isInitialized = true;
       return true;
+    } on AccountApiException catch (error) {
+      _errorMessage = error.message;
+      return false;
     } on KoleksiApiException catch (error) {
       _errorMessage = error.message;
       return false;
@@ -123,6 +137,11 @@ class KoleksiAuthState extends ChangeNotifier {
 
   /// Mencabut token di server (jika bisa dijangkau) dan membersihkan sesi lokal.
   Future<void> logout() async {
+    if (account != null) {
+      _errorMessage = null;
+      await account!.logout();
+      return;
+    }
     final currentToken = _token;
     _isBusy = true;
     _errorMessage = null;
@@ -146,6 +165,10 @@ class KoleksiAuthState extends ChangeNotifier {
 
   /// Membersihkan sesi lokal saat server mengembalikan 401 Unauthorized.
   Future<void> handleUnauthorized([String? message]) async {
+    if (account != null) {
+      if (account!.profile != null) account!.clearSession(message);
+      return;
+    }
     await _clearLocalSession();
     _isInitialized = true;
     _errorMessage = message ?? 'Sesi masuk berakhir. Silakan masuk kembali.';
@@ -161,6 +184,7 @@ class KoleksiAuthState extends ChangeNotifier {
 
   @override
   void dispose() {
+    account?.removeListener(notifyListeners);
     if (_ownsClient) {
       _apiClient.close();
     }

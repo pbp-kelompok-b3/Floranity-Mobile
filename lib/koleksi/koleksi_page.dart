@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:floranity_mobile/akun/account_controller.dart';
+import 'package:floranity_mobile/akun/services/account_api.dart';
 import 'package:floranity_mobile/journal/widgets/journal_page.dart';
 import 'package:floranity_mobile/koleksi/models/spesies.dart';
 import 'package:floranity_mobile/koleksi/models/tanaman.dart';
@@ -47,6 +49,7 @@ class _KoleksiPageState extends State<KoleksiPage>
   bool _ownsClient = false;
   bool _ownsAuthState = false;
   bool _ownsProvider = false;
+  int? _accountUserId;
 
   @override
   void initState() {
@@ -54,13 +57,34 @@ class _KoleksiPageState extends State<KoleksiPage>
     _tabController = TabController(length: 2, vsync: this);
     _tabController.addListener(_handleStateChange);
 
-    _cache = widget.cache ?? widget.provider?.cache ?? KoleksiCache();
+    final account =
+        widget.authState == null &&
+            widget.provider == null &&
+            widget.apiClient == null
+        ? context.read<AccountController?>()
+        : null;
+    _cache =
+        widget.cache ??
+        widget.provider?.cache ??
+        KoleksiCache(
+          accountScope: account == null
+              ? null
+              : () {
+                  final userId = account.profile?.userId;
+                  if (userId == null) return null;
+                  return _cacheAccount(account, userId);
+                },
+        );
     if (widget.apiClient != null) {
       _apiClient = widget.apiClient!;
     } else if (widget.provider != null) {
       _apiClient = widget.provider!.apiClient;
     } else {
-      _apiClient = KoleksiApiClient(tokenProvider: () => _authState.token);
+      _apiClient = KoleksiApiClient(
+        httpClient: account?.api.session,
+        baseUrlOverride: account?.api.session.baseUrl.toString(),
+        tokenProvider: () => _authState.token,
+      );
       _ownsClient = true;
     }
 
@@ -69,7 +93,11 @@ class _KoleksiPageState extends State<KoleksiPage>
     } else if (widget.provider?.authState != null) {
       _authState = widget.provider!.authState!;
     } else {
-      _authState = KoleksiAuthState(apiClient: _apiClient, cache: _cache);
+      _authState = KoleksiAuthState(
+        apiClient: _apiClient,
+        cache: _cache,
+        account: account,
+      );
       _ownsAuthState = true;
     }
 
@@ -84,7 +112,8 @@ class _KoleksiPageState extends State<KoleksiPage>
       _ownsProvider = true;
     }
 
-    _authState.addListener(_handleStateChange);
+    _accountUserId = _authState.account?.profile?.userId;
+    _authState.addListener(_handleAuthChange);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         _initSession();
@@ -96,6 +125,27 @@ class _KoleksiPageState extends State<KoleksiPage>
     if (mounted) {
       setState(() {});
     }
+  }
+
+  String _cacheAccount(AccountController account, int userId) =>
+      '${account.api.session.baseUrl}:$userId';
+
+  void _handleAuthChange() {
+    if (!mounted) return;
+    final account = _authState.account;
+    final userId = account?.profile?.userId;
+    final previous = _accountUserId;
+    if (previous != userId && account != null) {
+      _accountUserId = userId;
+      if (previous != null) {
+        _cache.clearKoleksi(
+          accountScopeOverride: _cacheAccount(account, previous),
+        );
+      }
+      _provider.clearKoleksiState();
+      if (userId != null) _provider.loadKoleksi();
+    }
+    _handleStateChange();
   }
 
   Future<void> _initSession() async {
@@ -113,7 +163,7 @@ class _KoleksiPageState extends State<KoleksiPage>
   void dispose() {
     _tabController.removeListener(_handleStateChange);
     _tabController.dispose();
-    _authState.removeListener(_handleStateChange);
+    _authState.removeListener(_handleAuthChange);
     if (_ownsProvider) _provider.dispose();
     if (_ownsAuthState) _authState.dispose();
     if (_ownsClient) _apiClient.close();
@@ -165,7 +215,7 @@ class _KoleksiPageState extends State<KoleksiPage>
     );
 
     if (loggedIn == true && mounted) {
-      await _provider.loadKoleksi();
+      if (_authState.account == null) await _provider.loadKoleksi();
       return true;
     }
     return false;
@@ -350,10 +400,13 @@ class _KoleksiPageState extends State<KoleksiPage>
   }
 
   Future<void> _handleLogout() async {
-    await _authState.logout();
-    _provider.clearKoleksiState();
-    if (mounted) {
-      _showSnackBar('Berhasil keluar dari akun koleksi.');
+    try {
+      await _authState.logout();
+      if (!mounted) return;
+      if (_authState.account == null) _provider.clearKoleksiState();
+      _showSnackBar('Berhasil keluar dari akun Floranity.');
+    } on AccountApiException catch (error) {
+      if (mounted) _showSnackBar(error.message);
     }
   }
 
@@ -415,7 +468,7 @@ class _KoleksiPageState extends State<KoleksiPage>
       return KoleksiAuthCard(
         authState: _authState,
         onLoginSuccess: () async {
-          await _provider.loadKoleksi();
+          if (_authState.account == null) await _provider.loadKoleksi();
           if (mounted) {
             _showSnackBar('Berhasil masuk. Koleksi dimuat.');
           }
