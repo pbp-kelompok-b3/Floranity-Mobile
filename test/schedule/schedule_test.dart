@@ -547,7 +547,7 @@ void main() {
   testWidgets('archive can be undone', (tester) async {
     final service = FakeApi();
     await pump(tester, service);
-    final select = find.textContaining('Pilih semua yang terlihat');
+    final select = find.textContaining('Pilih semua');
     await tester.ensureVisible(select);
     await tester.pump();
     await tester.tap(select);
@@ -562,7 +562,7 @@ void main() {
   ) async {
     final service = FakeApi();
     await pump(tester, service);
-    final select = find.textContaining('Pilih semua yang terlihat');
+    final select = find.textContaining('Pilih semua');
     await tester.ensureVisible(select);
     await tester.pump();
     await tester.tap(select);
