@@ -1,0 +1,138 @@
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:floranity_mobile/akun/services/account_api.dart';
+import 'package:floranity_mobile/akun/services/django_session.dart';
+import 'package:floranity_mobile/main.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+void main() {
+  testWidgets('Akun uses one session for the profile, collection and journal', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(320, 730);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    SharedPreferences.setMockInitialValues({});
+    var signedIn = false;
+    var csrf = 'guest-token';
+    final profile = {
+      'user_id': 12,
+      'display_name': 'Pencinta pakis',
+      'bio': 'Merawat pakis di rumah.',
+      'avatar_url': null,
+      'joined_at': '2026-11-25T19:00:00+07:00',
+      'initials': 'P',
+    };
+    final requests = <String>[];
+    final client = MockClient((request) async {
+      final path = request.url.path;
+      requests.add('${request.method} $path');
+      http.Response json(
+        Object payload, {
+        Map<String, String> headers = const {},
+      }) => http.Response(
+        jsonEncode(payload),
+        200,
+        headers: {'content-type': 'application/json', ...headers},
+      );
+
+      if (path.endsWith('/csrf/')) {
+        return json(
+          {'csrfToken': csrf},
+          headers: {'set-cookie': 'csrftoken=$csrf'},
+        );
+      }
+      if (request.method != 'GET') {
+        expect(request.headers['X-CSRFToken'], csrf);
+        expect(request.headers['Cookie'], contains('csrftoken=$csrf'));
+      }
+      if (path.endsWith('/login/')) {
+        expect(jsonDecode(request.body), {
+          'username': 'pakis',
+          'password': 'Password-123',
+        });
+        signedIn = true;
+        csrf = 'member-token';
+        return json(
+          {...profile, 'username': 'pakis', 'email': 'pakis@example.test'},
+          headers: {
+            'set-cookie':
+                'csrftoken=$csrf; Path=/, sessionid=member; HttpOnly; Path=/',
+          },
+        );
+      }
+      if (path.endsWith('/katalog/')) return json({'results': []});
+      if (path.endsWith('/profiles/12/')) return json(profile);
+
+      expect(signedIn, isTrue, reason: path);
+      expect(request.headers['Cookie'], contains('sessionid=member'));
+      if (path.endsWith('/logout/')) {
+        signedIn = false;
+        return http.Response(
+          '',
+          204,
+          headers: {'set-cookie': 'sessionid=""; Max-Age=0; Path=/'},
+        );
+      }
+      return json(path.endsWith('/choices/') ? {} : []);
+    });
+    final api = AccountApi(
+      DjangoSession(baseUrl: 'https://floranity.test', client: client),
+    );
+    await tester.pumpWidget(MyApp(accountApi: api));
+    await tester.pumpAndSettle();
+
+    Future<void> tap(String label) async {
+      final target = find.text(label).hitTestable();
+      final widget = find.text(label);
+      if (target.evaluate().isEmpty) await tester.ensureVisible(widget);
+      await tester.tap(target);
+      await tester.pumpAndSettle();
+    }
+
+    await tap('Akun');
+    expect(find.text('Kembali ke ruang tumbuhmu.'), findsOneWidget);
+    final fields = find.byType(TextFormField);
+    await tester.enterText(fields.at(0), 'pakis');
+    await tester.enterText(fields.at(1), 'Password-123');
+    await tap('Masuk');
+    expect(find.text('Pencinta pakis'), findsOneWidget);
+    expect(find.text('pakis@example.test'), findsOneWidget);
+
+    await tap('Jurnal');
+    expect(find.text('Catatan terbaru tampil lebih dulu.'), findsOneWidget);
+    expect(requests, contains('GET /api/v1/journal/'));
+    await tap('Koleksi');
+    expect(find.text('Masuk sebagai @pakis'), findsOneWidget);
+    expect(requests, contains('GET /api/v1/koleksi/'));
+
+    await tap('Akun');
+    await tap('Lihat profil publik');
+    expect(find.text('Profil anggota'), findsOneWidget);
+    expect(find.text('Pencinta pakis'), findsOneWidget);
+    expect(find.text('pakis@example.test'), findsNothing);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tap('Keluar akun');
+    expect(find.text('Kembali ke ruang tumbuhmu.'), findsOneWidget);
+    await tap('Jurnal');
+    expect(
+      find.text('Masuk dengan akun Floranity untuk membuka jurnal tanamanmu.'),
+      findsOneWidget,
+    );
+    await tap('Koleksi');
+    expect(find.text('Masuk untuk kelola koleksimu'), findsOneWidget);
+    expect(
+      requests.where((request) => request.endsWith('/login/')),
+      hasLength(1),
+    );
+    expect(tester.takeException(), isNull);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+}

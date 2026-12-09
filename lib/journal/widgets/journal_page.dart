@@ -1,19 +1,46 @@
 import 'package:flutter/material.dart';
+import 'package:floranity_mobile/akun/account_controller.dart';
+import 'package:floranity_mobile/akun/services/account_api.dart';
+import 'package:floranity_mobile/akun/services/django_session.dart';
+import 'package:provider/provider.dart';
 
 import '../journal_api.dart';
 import '../models/journal_data.dart';
 import '../theme/journal_style.dart';
 import 'journal_form.dart';
 
-class JournalPage extends StatefulWidget {
+class JournalPage extends StatelessWidget {
   const JournalPage({super.key});
 
   @override
-  State<JournalPage> createState() => _JournalPageState();
+  Widget build(BuildContext context) {
+    final account = context.watch<AccountController?>();
+    if (account == null) {
+      return ChangeNotifierProvider(
+        create: (_) => AccountController(AccountApi(DjangoSession())),
+        child: Builder(
+          builder: (context) => _buildView(context.watch<AccountController>()),
+        ),
+      );
+    }
+    return _buildView(account);
+  }
+
+  Widget _buildView(AccountController account) =>
+      _JournalView(key: ValueKey(account.profile?.userId), account: account);
 }
 
-class _JournalPageState extends State<JournalPage> {
-  final _api = JournalApi();
+class _JournalView extends StatefulWidget {
+  const _JournalView({super.key, required this.account});
+
+  final AccountController account;
+
+  @override
+  State<_JournalView> createState() => _JournalViewState();
+}
+
+class _JournalViewState extends State<_JournalView> {
+  late final _api = JournalApi(widget.account.api.session);
   final _search = TextEditingController();
   final _username = TextEditingController();
   final _password = TextEditingController();
@@ -30,8 +57,17 @@ class _JournalPageState extends State<JournalPage> {
   JournalData _choices = {};
 
   @override
+  void initState() {
+    super.initState();
+    if (widget.account.profile != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _run(_load);
+      });
+    }
+  }
+
+  @override
   void dispose() {
-    _api.close();
     _search.dispose();
     _username.dispose();
     _password.dispose();
@@ -50,18 +86,7 @@ class _JournalPageState extends State<JournalPage> {
       if (mounted) setState(() => _error = journalError(error));
     } finally {
       if (mounted) {
-        setState(() {
-          _busy = false;
-          if (!_api.signedIn) {
-            _logs = [];
-            _plants = [];
-            _choices = {};
-            _search.clear();
-            _filteredResults = false;
-            _pendingDelete = null;
-            _plant = _activity = _health = '';
-          }
-        });
+        setState(() => _busy = false);
       }
     }
   }
@@ -100,12 +125,14 @@ class _JournalPageState extends State<JournalPage> {
   }
 
   Future<void> _login() async {
-    if (_busy || _loginForm.currentState?.validate() != true) return;
+    if (_busy ||
+        widget.account.busy ||
+        _loginForm.currentState?.validate() != true) {
+      return;
+    }
     await _run(() async {
-      await _api.login(_username.text.trim(), _password.text);
-      if (!mounted) return;
-      _password.clear();
-      await _load();
+      await widget.account.login(_username.text, _password.text);
+      if (mounted) _password.clear();
     });
   }
 
@@ -132,7 +159,7 @@ class _JournalPageState extends State<JournalPage> {
       ),
     );
     if (!mounted) return;
-    if (!_api.signedIn) {
+    if (widget.account.profile == null) {
       await _run(() async {
         throw const JournalException(
           'Silakan masuk kembali untuk membuka jurnal.',
@@ -182,14 +209,17 @@ class _JournalPageState extends State<JournalPage> {
       Text('Jurnal tanaman', style: JournalStyle.heading),
       const SizedBox(height: 8),
       const Text('Masuk dengan akun Floranity untuk membuka jurnal tanamanmu.'),
-      if (_error != null) _errorText(),
+      if (_error != null)
+        _errorText()
+      else if (widget.account.sessionNotice case final String notice)
+        Text(notice),
       const SizedBox(height: 20),
       Form(
         key: _loginForm,
         child: Column(
           children: [
             TextFormField(
-              enabled: !_busy,
+              enabled: !_busy && !widget.account.busy,
               controller: _username,
               decoration: const InputDecoration(labelText: 'Nama pengguna'),
               autofillHints: const [AutofillHints.username],
@@ -198,7 +228,7 @@ class _JournalPageState extends State<JournalPage> {
             ),
             const SizedBox(height: 12),
             TextFormField(
-              enabled: !_busy,
+              enabled: !_busy && !widget.account.busy,
               controller: _password,
               decoration: const InputDecoration(labelText: 'Kata sandi'),
               obscureText: true,
@@ -212,7 +242,7 @@ class _JournalPageState extends State<JournalPage> {
       ),
       const SizedBox(height: 20),
       FilledButton(
-        onPressed: _busy ? null : _login,
+        onPressed: _busy || widget.account.busy ? null : _login,
         child: const Text('Masuk'),
       ),
       if (_busy) const LinearProgressIndicator(semanticsLabel: 'Memuat jurnal'),
@@ -245,7 +275,7 @@ class _JournalPageState extends State<JournalPage> {
   );
 
   Widget _content() {
-    if (!_api.signedIn) return _signIn();
+    if (widget.account.profile == null) return _signIn();
     return RefreshIndicator(
       onRefresh: () => _run(_load),
       child: ListView(
@@ -279,7 +309,7 @@ class _JournalPageState extends State<JournalPage> {
                 onPressed: _busy
                     ? null
                     : () => _run(() async {
-                        await _api.logout();
+                        await widget.account.logout();
                       }),
                 icon: const Icon(Icons.logout),
               ),
@@ -294,7 +324,7 @@ class _JournalPageState extends State<JournalPage> {
           const SizedBox(height: 14),
           TextField(
             controller: _search,
-            enabled: !_busy,
+            enabled: !_busy && !widget.account.busy,
             textInputAction: TextInputAction.search,
             onSubmitted: (_) => _run(_load),
             decoration: InputDecoration(
@@ -514,7 +544,7 @@ class _JournalPageState extends State<JournalPage> {
                       ),
                       PopupMenuButton<String>(
                         tooltip: 'Opsi catatan',
-                        enabled: !_busy,
+                        enabled: !_busy && !widget.account.busy,
                         onSelected: (_) => setState(
                           () => _pendingDelete = log['id'] as String,
                         ),

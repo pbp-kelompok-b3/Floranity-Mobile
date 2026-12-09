@@ -38,6 +38,8 @@ dependencies:
   provider: ^6.1.5+1
   json_annotation: ^4.12.0
   shared_preferences: ^2.3.0
+  file_picker: ^13.4.0
+  flutter_svg: ^2.5.0
 
 dev_dependencies:
   flutter_test:
@@ -62,6 +64,15 @@ flutter:
   # included with your application, so that you can use the icons in
   # the material Icons class.
   uses-material-design: true
+  assets:
+    - assets/akun/plant.svg
+  fonts:
+    - family: Gidole
+      fonts:
+        - asset: assets/akun/Gidole-Regular.ttf
+    - family: Doppio One
+      fonts:
+        - asset: assets/akun/DoppioOne-Regular.ttf
 
   # To add assets to your application, add an assets section, like this:
   # assets:

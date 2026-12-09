@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:floranity_mobile/akun/services/django_session.dart';
 
 /// Konfigurasi URL API dan timeout untuk modul koleksi.
 class KoleksiConfig {
@@ -45,7 +46,7 @@ class KoleksiConfig {
   }
 
   /// Base URL server aktif tanpa akhiran `/api/v1`.
-  static String get baseUrl => resolveBaseUrl();
+  static String get baseUrl => floranityBaseUrl;
 
   /// Membentuk URI lengkap menuju endpoint `/api/v1/<path>`.
   static Uri apiUri(
@@ -54,7 +55,9 @@ class KoleksiConfig {
     String? baseUrlOverride,
   }) {
     final cleanPath = path.replaceFirst(RegExp(r'^/+'), '');
-    final base = resolveBaseUrl(apiBaseUrl: baseUrlOverride);
+    final base = baseUrlOverride == null
+        ? baseUrl
+        : resolveBaseUrl(apiBaseUrl: baseUrlOverride);
     final uri = Uri.parse('$base/api/v1/$cleanPath');
     if (queryParameters != null && queryParameters.isNotEmpty) {
       return uri.replace(queryParameters: queryParameters);
@@ -69,7 +72,9 @@ class KoleksiConfig {
       return '';
     }
     if (cleaned.startsWith('/media/')) {
-      final base = resolveBaseUrl(apiBaseUrl: baseUrlOverride);
+      final base = baseUrlOverride == null
+          ? baseUrl
+          : resolveBaseUrl(apiBaseUrl: baseUrlOverride);
       return '$base$cleaned';
     }
     return cleaned;

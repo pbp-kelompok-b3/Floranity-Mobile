@@ -37,6 +37,7 @@ class KoleksiProvider extends ChangeNotifier {
   bool _katalogHasNext = false;
 
   int _koleksiRequestId = 0;
+  int _sessionRevision = 0;
   int _katalogRequestId = 0;
   int _tempIdCounter = -1;
 
@@ -149,17 +150,22 @@ class KoleksiProvider extends ChangeNotifier {
         return;
       }
 
-      await _fallbackKoleksiFromCache(error.message);
+      await _fallbackKoleksiFromCache(error.message, requestId);
     } catch (_) {
       if (requestId != _koleksiRequestId) return;
       await _fallbackKoleksiFromCache(
         'Gagal memuat koleksi tanaman dari server.',
+        requestId,
       );
     }
   }
 
-  Future<void> _fallbackKoleksiFromCache(String errorMessage) async {
+  Future<void> _fallbackKoleksiFromCache(
+    String errorMessage,
+    int requestId,
+  ) async {
     final cached = await cache?.loadKoleksi();
+    if (requestId != _koleksiRequestId) return;
     if (cached != null && cached.isNotEmpty) {
       _koleksi = _filterAndSortKoleksi(cached);
       _koleksiFromCache = true;
@@ -175,6 +181,7 @@ class KoleksiProvider extends ChangeNotifier {
 
   /// Menambahkan tanaman baru secara optimistic dan rollback jika API gagal.
   Future<Tanaman?> createTanaman(Tanaman draft) async {
+    final revision = _sessionRevision;
     final previous = List<Tanaman>.from(_koleksi);
     final tempId = _tempIdCounter--;
     final optimistic = draft.copyWith(id: tempId);
@@ -189,6 +196,7 @@ class KoleksiProvider extends ChangeNotifier {
         draft,
         token: authState?.token,
       );
+      if (revision != _sessionRevision) return null;
       final updatedList = List<Tanaman>.from(_koleksi);
       final idx = updatedList.indexWhere((item) => item.id == tempId);
       if (idx != -1) {
@@ -202,6 +210,7 @@ class KoleksiProvider extends ChangeNotifier {
       notifyListeners();
       return created;
     } on KoleksiApiException catch (error) {
+      if (revision != _sessionRevision) return null;
       _koleksi = previous;
       _koleksiError = error.message;
       if (error.isUnauthorized) {
@@ -212,6 +221,7 @@ class KoleksiProvider extends ChangeNotifier {
       notifyListeners();
       return null;
     } catch (_) {
+      if (revision != _sessionRevision) return null;
       _koleksi = previous;
       _koleksiError = 'Gagal menambahkan tanaman. Perubahan dibatalkan.';
       notifyListeners();
@@ -225,6 +235,7 @@ class KoleksiProvider extends ChangeNotifier {
     Tanaman draft, {
     bool partial = false,
   }) async {
+    final revision = _sessionRevision;
     final previous = List<Tanaman>.from(_koleksi);
     final optimisticList = List<Tanaman>.from(_koleksi);
     final index = optimisticList.indexWhere((item) => item.id == id);
@@ -249,6 +260,7 @@ class KoleksiProvider extends ChangeNotifier {
         partial: partial,
         token: authState?.token,
       );
+      if (revision != _sessionRevision) return null;
       final finalList = List<Tanaman>.from(_koleksi);
       final finalIndex = finalList.indexWhere((item) => item.id == id);
       if (finalIndex != -1) {
@@ -262,6 +274,7 @@ class KoleksiProvider extends ChangeNotifier {
       notifyListeners();
       return saved;
     } on KoleksiApiException catch (error) {
+      if (revision != _sessionRevision) return null;
       _koleksi = previous;
       _koleksiError = error.message;
       if (error.isUnauthorized) {
@@ -272,6 +285,7 @@ class KoleksiProvider extends ChangeNotifier {
       notifyListeners();
       return null;
     } catch (_) {
+      if (revision != _sessionRevision) return null;
       _koleksi = previous;
       _koleksiError = 'Gagal menyimpan perubahan. Data dikembalikan.';
       notifyListeners();
@@ -281,6 +295,7 @@ class KoleksiProvider extends ChangeNotifier {
 
   /// Menghapus tanaman secara optimistic dan rollback jika API gagal.
   Future<bool> deleteTanaman(int id) async {
+    final revision = _sessionRevision;
     final previous = List<Tanaman>.from(_koleksi);
     _koleksi = _koleksi.where((item) => item.id != id).toList();
     _koleksiError = null;
@@ -288,11 +303,13 @@ class KoleksiProvider extends ChangeNotifier {
 
     try {
       await apiClient.deleteTanaman(id, token: authState?.token);
+      if (revision != _sessionRevision) return false;
       _koleksiFromCache = false;
       await _syncKoleksiCacheIfDefault();
       notifyListeners();
       return true;
     } on KoleksiApiException catch (error) {
+      if (revision != _sessionRevision) return false;
       _koleksi = previous;
       _koleksiError = error.message;
       if (error.isUnauthorized) {
@@ -303,6 +320,7 @@ class KoleksiProvider extends ChangeNotifier {
       notifyListeners();
       return false;
     } catch (_) {
+      if (revision != _sessionRevision) return false;
       _koleksi = previous;
       _koleksiError = 'Gagal menghapus tanaman. Data dikembalikan.';
       notifyListeners();
@@ -312,6 +330,8 @@ class KoleksiProvider extends ChangeNotifier {
 
   /// Mengosongkan state koleksi serta filter aktif (misal saat pengguna keluar).
   void clearKoleksiState() {
+    _sessionRevision++;
+    _koleksiRequestId++;
     _koleksi = const <Tanaman>[];
     _koleksiStatus = KoleksiLoadStatus.idle;
     _koleksiError = null;
