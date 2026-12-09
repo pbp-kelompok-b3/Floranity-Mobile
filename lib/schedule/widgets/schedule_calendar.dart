@@ -33,6 +33,15 @@ class _ScheduleCalendarState extends State<ScheduleCalendar> {
     if (!DateUtils.isSameDay(oldWidget.selected, widget.selected)) {
       _month = DateTime(widget.selected.year, widget.selected.month);
     }
+    final start = DateTime(widget.today.year, widget.today.month);
+    final lastDay = DateTime(
+      widget.today.year,
+      widget.today.month,
+      widget.today.day + 6,
+    );
+    final end = DateTime(lastDay.year, lastDay.month);
+    if (_month.isBefore(start)) _month = start;
+    if (_month.isAfter(end)) _month = end;
   }
 
   void _move(int offset) =>
@@ -67,6 +76,7 @@ class _ScheduleCalendarState extends State<ScheduleCalendar> {
               ),
             ),
             IconButton(
+              key: const ValueKey('schedule-previous-month'),
               tooltip: 'Bulan sebelumnya',
               onPressed: widget.enabled && _month.isAfter(firstMonth)
                   ? () => _move(-1)
@@ -74,6 +84,7 @@ class _ScheduleCalendarState extends State<ScheduleCalendar> {
               icon: const Icon(Icons.chevron_left),
             ),
             IconButton(
+              key: const ValueKey('schedule-next-month'),
               tooltip: 'Bulan berikutnya',
               onPressed: widget.enabled && _month.isBefore(lastMonth)
                   ? () => _move(1)
@@ -98,12 +109,14 @@ class _ScheduleCalendarState extends State<ScheduleCalendar> {
         ),
         const SizedBox(height: 8),
         GridView.builder(
+          primary: false,
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
           itemCount: cells,
-          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
             crossAxisCount: 7,
-            mainAxisExtent: 56,
+            mainAxisExtent:
+                32 + MediaQuery.textScalerOf(context).scale(14) * 1.3,
           ),
           itemBuilder: (context, index) {
             final day = index - offset + 1;
@@ -127,7 +140,7 @@ class _ScheduleCalendarState extends State<ScheduleCalendar> {
                   onTap: covered && widget.enabled
                       ? () => widget.onSelected(date)
                       : null,
-                  child: Container(
+                  child: Ink(
                     decoration: BoxDecoration(
                       color: selected ? JournalStyle.leaf : null,
                       borderRadius: BorderRadius.circular(12),
@@ -139,18 +152,23 @@ class _ScheduleCalendarState extends State<ScheduleCalendar> {
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         ExcludeSemantics(
-                          child: Text(
-                            '$day',
-                            style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: selected || isToday
-                                  ? FontWeight.w700
-                                  : FontWeight.w400,
-                              color: selected
-                                  ? Colors.white
-                                  : covered
-                                  ? JournalStyle.leaf
-                                  : JournalStyle.line,
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              '$day',
+                              maxLines: 1,
+                              softWrap: false,
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: selected || isToday
+                                    ? FontWeight.w700
+                                    : FontWeight.w400,
+                                color: selected
+                                    ? Colors.white
+                                    : covered
+                                    ? JournalStyle.leaf
+                                    : JournalStyle.line,
+                              ),
                             ),
                           ),
                         ),

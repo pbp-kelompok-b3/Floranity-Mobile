@@ -89,14 +89,21 @@ class FakeApi extends ScheduleApi {
     entries = entries
         .map(
           (e) => ScheduleEntry.fromJson(
-            entry(
-              id: e.id,
-              status: action == 'dismiss'
-                  ? 'dismissed'
-                  : action == 'restore'
-                  ? 'planned'
-                  : 'completed',
-            ),
+            // Keep unrelated entries and dates intact, like the real endpoint.
+            !ids.contains(e.id)
+                ? {
+                    ...entry(id: e.id, status: e.status.name),
+                    'scheduled_for': e.date.toIso8601String().substring(0, 10),
+                  }
+                : entry(
+                    id: e.id,
+                    date: e.date.toIso8601String().substring(0, 10),
+                    status: action == 'dismiss'
+                        ? 'dismissed'
+                        : action == 'restore'
+                        ? 'planned'
+                        : 'completed',
+                  ),
           ),
         )
         .toList();
@@ -107,9 +114,11 @@ class FakeApi extends ScheduleApi {
 class FakeLocation extends ScheduleLocation {
   bool denied = false;
   final requests = <bool>[];
+  Completer<void>? pending;
   @override
   Future<ScheduleCoordinates> current({bool requestPermission = false}) async {
     requests.add(requestPermission);
+    await pending?.future;
     if (denied) throw const ScheduleException('Izin lokasi ditolak.');
     return (latitude: -6.4, longitude: 106.8);
   }
@@ -135,12 +144,15 @@ Future<void> pump(
   );
   await tester.pumpAndSettle();
   // Most tests exercise filters/actions; the actual page starts with them collapsed.
-  await tap(tester, 'Filter dan tindakan');
+  if (find.byKey(const ValueKey('schedule-search')).evaluate().isEmpty) {
+    await tap(tester, 'Filter dan tindakan');
+  }
 }
 
 Future<void> tap(WidgetTester tester, String label) async {
   final finder = find.text(label).last;
   await tester.ensureVisible(finder);
+  await tester.pump();
   await tester.tap(finder);
   await tester.pumpAndSettle();
 }
@@ -173,7 +185,11 @@ void main() {
           value: account,
           child: MaterialApp(
             home: Scaffold(
-              body: SchedulePage(onOpenAccount: () {}, onOpenCollection: () {}),
+              body: SchedulePage(
+                onOpenAccount: () {},
+                onOpenCollection: () {},
+                now: () => DateTime(2026, 12, 9),
+              ),
             ),
           ),
         ),
@@ -346,6 +362,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(location.requests, isEmpty);
     await tester.ensureVisible(find.byType(SwitchListTile));
+    await tester.pump();
     await tester.tap(find.byType(SwitchListTile));
     await tester.pumpAndSettle();
     expect(location.requests, [true]);
@@ -354,6 +371,8 @@ void main() {
       (await SharedPreferences.getInstance()).getBool('test.auto'),
       isTrue,
     );
+    await tester.ensureVisible(find.byType(SwitchListTile));
+    await tester.pump();
     await tester.tap(find.byType(SwitchListTile));
     await tester.pumpAndSettle();
     expect(
@@ -378,6 +397,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.byType(SwitchListTile));
+    await tester.pump();
     await tester.tap(find.byType(SwitchListTile));
     await tester.pumpAndSettle();
     expect(find.text('Izin lokasi ditolak.'), findsOneWidget);
@@ -439,6 +459,61 @@ void main() {
     await pump(tester, service);
     expect(service.loads, 2);
   });
+  testWidgets('retry forces a failed location sync despite the cooldown', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({'test.auto': true});
+    final service = FakeApi();
+    final location = FakeLocation()..denied = true;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ScheduleView(
+            api: service,
+            location: location,
+            preferenceKey: 'test.auto',
+            now: () => DateTime(2026, 12, 9),
+            onOpenCollection: () {},
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(location.requests, [false]);
+    location.denied = false;
+    await tap(tester, 'Coba lagi');
+    expect(location.requests, [false, false]);
+    expect(service.actions, ['location:-6.4,106.8']);
+  });
+  testWidgets('a location fix arriving in the background does not sync', (
+    tester,
+  ) async {
+    final service = FakeApi();
+    final location = FakeLocation()..pending = Completer<void>();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ScheduleView(
+            api: service,
+            location: location,
+            now: () => DateTime(2026, 12, 9),
+            onOpenCollection: () {},
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byType(SwitchListTile));
+    await tester.pump();
+    await tester.tap(find.byType(SwitchListTile));
+    await tester.pump();
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    location.pending!.complete();
+    await tester.pumpAndSettle();
+    expect(service.actions, isEmpty);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+  });
   testWidgets('completion confirmation can cancel and submit', (tester) async {
     final service = FakeApi();
     await pump(tester, service);
@@ -454,7 +529,15 @@ void main() {
     final service = FakeApi()
       ..entries = [ScheduleEntry.fromJson(entry(date: '2026-12-10'))];
     await pump(tester, service);
+    final futureDay = find.byKey(
+      ValueKey('schedule-day-${DateTime(2026, 12, 10).toIso8601String()}'),
+    );
+    await tester.ensureVisible(futureDay);
+    await tester.pump();
+    await tester.tap(futureDay);
+    await tester.pumpAndSettle();
     expect(find.text('Sudah disiram'), findsNothing);
+    expect(find.text('Monstera'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
   testWidgets('archive can be undone', (tester) async {
@@ -462,10 +545,33 @@ void main() {
     await pump(tester, service);
     final select = find.textContaining('Pilih semua yang terlihat');
     await tester.ensureVisible(select);
+    await tester.pump();
     await tester.tap(select);
     await tester.pumpAndSettle();
     await tap(tester, 'Arsipkan');
     expect(service.actions, ['dismiss']);
+    await tap(tester, 'Urungkan');
+    expect(service.actions, ['dismiss', 'restore']);
+  });
+  testWidgets('archive undo waits for reload before accepting input', (
+    tester,
+  ) async {
+    final service = FakeApi();
+    await pump(tester, service);
+    final select = find.textContaining('Pilih semua yang terlihat');
+    await tester.ensureVisible(select);
+    await tester.pump();
+    await tester.tap(select);
+    await tester.pumpAndSettle();
+    service.pending = Completer<void>();
+    await tester.ensureVisible(find.text('Arsipkan'));
+    await tester.pump();
+    await tester.tap(find.text('Arsipkan'));
+    await tester.pump();
+    expect(service.actions, ['dismiss']);
+    expect(find.text('Urungkan'), findsNothing);
+    service.pending!.complete();
+    await tester.pumpAndSettle();
     await tap(tester, 'Urungkan');
     expect(service.actions, ['dismiss', 'restore']);
   });
@@ -478,7 +584,10 @@ void main() {
     await tap(tester, 'Sinkronkan jadwal');
     expect(find.text('Masukkan kota terlebih dahulu.'), findsOneWidget);
     expect(service.actions, isEmpty);
-    await tester.enterText(find.byType(TextFormField).first, 'Jakarta');
+    await tester.enterText(
+      find.byKey(const ValueKey('schedule-city')),
+      'Jakarta',
+    );
     await tap(tester, 'Sinkronkan jadwal');
     expect(service.actions, ['sync:Jakarta']);
   });
@@ -486,7 +595,12 @@ void main() {
     var opened = false;
     final service = FakeApi();
     await pump(tester, service, collection: () => opened = true);
-    await tester.enterText(find.byType(TextField).last, 'Tidak ada');
+    await tester.ensureVisible(find.byKey(const ValueKey('schedule-search')));
+    await tester.pump();
+    await tester.enterText(
+      find.byKey(const ValueKey('schedule-search')),
+      'Tidak ada',
+    );
     await tester.pumpAndSettle();
     await tap(tester, 'Buka koleksi');
     expect(opened, isTrue);
@@ -509,6 +623,7 @@ void main() {
       ];
     await pump(tester, service);
     await tester.ensureVisible(find.byType(DropdownButtonFormField<String>));
+    await tester.pump();
     await tester.tap(find.byType(DropdownButtonFormField<String>));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Diarsipkan').last);

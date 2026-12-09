@@ -16,9 +16,11 @@ class SchedulePage extends StatelessWidget {
     this.active = true,
     required this.onOpenAccount,
     required this.onOpenCollection,
+    this.now,
   });
   final bool active;
   final VoidCallback onOpenAccount, onOpenCollection;
+  final DateTime Function()? now;
 
   @override
   Widget build(BuildContext context) {
@@ -51,6 +53,7 @@ class SchedulePage extends StatelessWidget {
       active: active,
       onOpenCollection: onOpenCollection,
       preferenceKey: 'schedule.autoLocation.${account.profile!.userId}',
+      now: now,
     );
   }
 }
@@ -86,6 +89,7 @@ class _ScheduleViewState extends State<ScheduleView>
   late DateTime _selectedDay = scheduleDay(_today);
   late final Future<void> _ready;
   bool _autoSync = false;
+  bool _preferencesReady = false;
   DateTime? _lastAutoSync;
   Timer? _autoTimer;
   bool _foreground = true;
@@ -123,8 +127,8 @@ class _ScheduleViewState extends State<ScheduleView>
   }
 
   Future<void> _restorePreference() async {
-    if (widget.preferenceKey == null) return;
     try {
+      if (widget.preferenceKey == null) return;
       final prefs = await SharedPreferences.getInstance();
       if (mounted) {
         setState(
@@ -133,13 +137,19 @@ class _ScheduleViewState extends State<ScheduleView>
       }
     } catch (_) {
       /* Manual sync remains available when preferences cannot load. */
+    } finally {
+      if (mounted) setState(() => _preferencesReady = true);
     }
   }
 
   Future<void> _savePreference(bool value) async {
     if (widget.preferenceKey == null) return;
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool(widget.preferenceKey!, value);
+    if (!await prefs.setBool(widget.preferenceKey!, value)) {
+      throw const ScheduleException(
+        'Preferensi lokasi belum tersimpan. Coba lagi.',
+      );
+    }
   }
 
   @override
@@ -200,7 +210,7 @@ class _ScheduleViewState extends State<ScheduleView>
     }
   }
 
-  Future<void> _refresh() async {
+  Future<void> _refresh({bool forceLocation = false}) async {
     await _ready;
     if (!mounted || !widget.active || !_foreground) return;
     if (_busy) {
@@ -208,19 +218,20 @@ class _ScheduleViewState extends State<ScheduleView>
       return;
     }
     await _run(() async {
-      if (_autoSync && _autoSyncDue) {
+      if (_autoSync && (forceLocation || _autoSyncDue)) {
         try {
           await _syncLocation();
         } catch (error) {
           if (mounted) setState(() => _error = scheduleError(error));
         }
       }
-      if (mounted && widget.active) await _load();
+      if (mounted && widget.active && _foreground) await _load();
     });
   }
 
   bool get _autoSyncDue =>
       _lastAutoSync == null ||
+      _today.isBefore(_lastAutoSync!) ||
       _today.difference(_lastAutoSync!) >= const Duration(minutes: 15);
 
   Future<bool> _syncLocation({bool requestPermission = false}) async {
@@ -228,7 +239,7 @@ class _ScheduleViewState extends State<ScheduleView>
     final coordinates = await (widget.location ?? ScheduleLocation()).current(
       requestPermission: requestPermission,
     );
-    if (!mounted || !widget.active) return false;
+    if (!mounted || !widget.active || !_foreground) return false;
     final message = await widget.api.synchronize(
       '',
       latitude: coordinates.latitude,
@@ -243,6 +254,8 @@ class _ScheduleViewState extends State<ScheduleView>
   }
 
   Future<void> _setAutoSync(bool enabled) async {
+    await _ready;
+    if (!mounted) return;
     await _run(() async {
       if (enabled && !await _syncLocation(requestPermission: true)) return;
       await _savePreference(enabled);
@@ -253,6 +266,8 @@ class _ScheduleViewState extends State<ScheduleView>
   }
 
   Future<void> _synchronize() async {
+    await _ready;
+    if (!mounted) return;
     if (!(_form.currentState?.validate() ?? false)) return;
     FocusManager.instance.primaryFocus?.unfocus();
     await _run(() async {
@@ -290,6 +305,7 @@ class _ScheduleViewState extends State<ScheduleView>
       );
       if (confirmed != true || !mounted) return;
     }
+    var canUndoArchive = false;
     await _run(() async {
       final result = await widget.api.apply(action, ids);
       if (!mounted) return;
@@ -298,20 +314,21 @@ class _ScheduleViewState extends State<ScheduleView>
             '${result.updated} jadwal diperbarui.'
             '${result.future > 0 ? ' ${result.future} jadwal mendatang belum dapat diselesaikan.' : ''}',
       );
-      // Archive is reversible through the same API and the archived filter.
-      if (action == 'dismiss' && result.updated > 0) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: const Text('Jadwal diarsipkan.'),
-            action: SnackBarAction(
-              label: 'Urungkan',
-              onPressed: () => _apply('restore', ids),
-            ),
-          ),
-        );
-      }
+      canUndoArchive = action == 'dismiss' && result.updated > 0;
       await _load();
     });
+    // Present undo only once the mutation/reload has released the busy lock.
+    if (mounted && canUndoArchive) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text('Jadwal diarsipkan.'),
+          action: SnackBarAction(
+            label: 'Urungkan',
+            onPressed: () => _apply('restore', ids),
+          ),
+        ),
+      );
+    }
   }
 
   void _filter(VoidCallback change) => setState(() {
@@ -319,11 +336,17 @@ class _ScheduleViewState extends State<ScheduleView>
     _selected.clear();
   });
 
-  Widget _panel(Widget child) => Container(
-    padding: const EdgeInsets.all(16),
-    margin: const EdgeInsets.only(bottom: 16),
-    decoration: JournalStyle.panel(),
-    child: child,
+  Widget _panel(Widget child) => Padding(
+    padding: const EdgeInsets.only(bottom: 16),
+    child: Material(
+      color: Colors.white,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: const BorderSide(color: JournalStyle.line),
+      ),
+      child: Padding(padding: const EdgeInsets.all(16), child: child),
+    ),
   );
   Widget _message(String message, {bool error = false}) => Semantics(
     liveRegion: true,
@@ -341,7 +364,7 @@ class _ScheduleViewState extends State<ScheduleView>
           ),
           if (error)
             TextButton(
-              onPressed: _busy ? null : _refresh,
+              onPressed: _busy ? null : () => _refresh(forceLocation: true),
               child: const Text('Coba lagi'),
             ),
         ],
@@ -370,7 +393,7 @@ class _ScheduleViewState extends State<ScheduleView>
       child: DecoratedBox(
         decoration: JournalStyle.background,
         child: RefreshIndicator(
-          onRefresh: _refresh,
+          onRefresh: () => _refresh(forceLocation: true),
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.fromLTRB(16, 28, 16, 32),
@@ -417,6 +440,7 @@ class _ScheduleViewState extends State<ScheduleView>
                           title: const Text('Filter dan tindakan'),
                           children: [
                             TextField(
+                              key: const ValueKey('schedule-search'),
                               controller: _search,
                               enabled: !_busy,
                               maxLength: 80,
@@ -605,7 +629,7 @@ class _ScheduleViewState extends State<ScheduleView>
                 : 'Gunakan lokasi untuk menyesuaikan prakiraan cuaca.',
           ),
           value: _autoSync,
-          onChanged: _busy ? null : _setAutoSync,
+          onChanged: _busy || !_preferencesReady ? null : _setAutoSync,
         ),
         const Text(
           'Izin lokasi diminta saat diaktifkan. Kamu dapat mematikannya kapan saja.',
@@ -621,6 +645,7 @@ class _ScheduleViewState extends State<ScheduleView>
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   TextFormField(
+                    key: const ValueKey('schedule-city'),
                     controller: _city,
                     enabled: !_busy,
                     maxLength: 100,
