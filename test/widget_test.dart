@@ -64,6 +64,31 @@ void main() {
     },
   );
 
+  testWidgets('Journal sign-in selects the existing Akun tab', (tester) async {
+    await tester.pumpWidget(const MyApp());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Start your plant Journey'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Jurnal'));
+    await tester.pumpAndSettle();
+    expect(find.byType(JournalPage), findsOneWidget);
+    expect(find.byType(AkunPage), findsNothing);
+
+    await tester.tap(find.widgetWithText(FilledButton, 'Masuk'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(AkunPage), findsOneWidget);
+    expect(
+      tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
+      3,
+    );
+    expect(
+      tester.state<NavigatorState>(find.byType(Navigator)).canPop(),
+      isFalse,
+    );
+  });
+
   testWidgets(
     'Sign in jumps directly to Akun tab on compact phone without overflow',
     (tester) async {

@@ -1,9 +1,10 @@
 import 'package:floranity_mobile/akun/account_controller.dart';
-import 'package:floranity_mobile/akun/screens/auth_screen.dart';
+import 'package:floranity_mobile/akun/akun_page.dart';
 import 'package:floranity_mobile/akun/services/django_session.dart';
 import 'package:floranity_mobile/koleksi/models/tanaman.dart';
 import 'package:floranity_mobile/koleksi/services/koleksi_api_client.dart';
 import 'package:floranity_mobile/koleksi/widgets/koleksi_route.dart';
+import 'package:floranity_mobile/koleksi/widgets/koleksi_ui_helpers.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -19,12 +20,14 @@ class JournalPage extends StatelessWidget {
     this.account,
     this.plantId,
     this.active = true,
+    this.onOpenAccount,
     this.onEntriesChanged,
   });
 
   final AccountController? account;
   final int? plantId;
   final bool active;
+  final VoidCallback? onOpenAccount;
   final VoidCallback? onEntriesChanged;
 
   @override
@@ -32,16 +35,37 @@ class JournalPage extends StatelessWidget {
     if (account case final controller?) {
       return ListenableBuilder(
         listenable: controller,
-        builder: (context, _) => _buildView(controller),
+        builder: (context, _) => _buildView(context, controller),
       );
     }
-    return _buildView(context.watch<AccountController>());
+    return _buildView(context, context.watch<AccountController>());
   }
 
-  Widget _buildView(AccountController controller) {
+  Widget _buildView(BuildContext context, AccountController controller) {
     final userId = controller.profile?.userId;
     if (userId == null) {
-      return AuthScreen(key: ObjectKey(controller), account: controller);
+      return DecoratedBox(
+        decoration: JournalStyle.background,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 24, 16, 16),
+          children: [
+            Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 720),
+                child: KoleksiStateCard(
+                  icon: Icons.lock_outline,
+                  message:
+                      'Masuk untuk melihat dan menambahkan catatan jurnal.',
+                  actionLabel: 'Masuk',
+                  onAction:
+                      onOpenAccount ?? () => _openAccount(context, controller),
+                  primaryAction: true,
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
     }
     final session = controller.api.session;
     return _JournalView(
@@ -50,6 +74,20 @@ class JournalPage extends StatelessWidget {
       plantId: plantId,
       active: active,
       onEntriesChanged: onEntriesChanged,
+    );
+  }
+
+  void _openAccount(BuildContext context, AccountController controller) {
+    Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => ChangeNotifierProvider.value(
+          value: controller,
+          child: Scaffold(
+            appBar: AppBar(title: const Text('Akun')),
+            body: const AkunPage(),
+          ),
+        ),
+      ),
     );
   }
 }

@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:floranity_mobile/akun/account_controller.dart';
+import 'package:floranity_mobile/akun/akun_page.dart';
 import 'package:floranity_mobile/akun/screens/auth_screen.dart';
 import 'package:floranity_mobile/akun/services/account_api.dart';
 import 'package:floranity_mobile/akun/services/django_session.dart';
@@ -14,20 +15,31 @@ import 'package:provider/provider.dart';
 import '../koleksi/koleksi_test_fixtures.dart' show mockProfileJson;
 
 void main() {
-  testWidgets('Journal uses the account provided by the app', (tester) async {
-    final account = _account((request) {
-      fail('The journal requested data before sign-in: ${request.url}');
-    });
-    addTearDown(account.dispose);
+  testWidgets(
+    'Standalone journal opens the Account page with the app account',
+    (tester) async {
+      final account = _account((request) {
+        fail('The journal requested data before sign-in: ${request.url}');
+      });
+      addTearDown(account.dispose);
 
-    await tester.pumpWidget(
-      ChangeNotifierProvider.value(
-        value: account,
-        child: const MaterialApp(home: Scaffold(body: JournalPage())),
-      ),
-    );
-    expect(tester.widget<AuthScreen>(find.byType(AuthScreen)).account, account);
-  });
+      await tester.pumpWidget(
+        ChangeNotifierProvider.value(
+          value: account,
+          child: const MaterialApp(home: Scaffold(body: JournalPage())),
+        ),
+      );
+      expect(find.byType(AuthScreen), findsNothing);
+      await tester.tap(find.text('Masuk'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(AkunPage), findsOneWidget);
+      expect(
+        tester.widget<AuthScreen>(find.byType(AuthScreen)).account,
+        account,
+      );
+    },
+  );
 
   testWidgets(
     'Scoped creation uses collection identity and refreshes the journal',

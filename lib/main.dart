@@ -79,6 +79,11 @@ class _MainNavigationPageState extends State<MainNavigationPage> {
     _selectedIndex = widget.initialIndex;
   }
 
+  void _selectTab(int index) {
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() => _selectedIndex = index);
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -87,19 +92,17 @@ class _MainNavigationPageState extends State<MainNavigationPage> {
         index: _selectedIndex,
         children: [
           KoleksiPage(active: _selectedIndex == 0),
-          JournalPage(active: _selectedIndex == 1),
+          JournalPage(
+            active: _selectedIndex == 1,
+            onOpenAccount: () => _selectTab(3),
+          ),
           const ForumPage(),
           const AkunPage(),
         ],
       ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _selectedIndex,
-        onDestinationSelected: (int index) {
-          FocusManager.instance.primaryFocus?.unfocus();
-          setState(() {
-            _selectedIndex = index;
-          });
-        },
+        onDestinationSelected: _selectTab,
         destinations: const [
           NavigationDestination(
             icon: Icon(Icons.local_florist_outlined),
