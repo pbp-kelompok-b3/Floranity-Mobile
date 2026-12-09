@@ -4,7 +4,10 @@ import 'package:floranity_mobile/akun/account_controller.dart';
 import 'package:floranity_mobile/akun/screens/auth_screen.dart';
 import 'package:floranity_mobile/akun/services/account_api.dart';
 import 'package:floranity_mobile/akun/services/django_session.dart';
+import 'package:floranity_mobile/home/widgets/guest_banner.dart';
+import 'package:floranity_mobile/home/widgets/home_quick_actions.dart';
 import 'package:floranity_mobile/journal/widgets/journal_form.dart';
+import 'package:floranity_mobile/koleksi/koleksi_page.dart';
 import 'package:floranity_mobile/main.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -28,16 +31,25 @@ void main() {
 
       expect(find.text('Selamat datang di Floranity'), findsOneWidget);
       expect(find.text('Total Koleksi'), findsNothing);
-      await tester.tap(find.widgetWithText(OutlinedButton, 'Daftar'));
-      await tester.pumpAndSettle();
-      expect(
-        tester.widget<AuthScreen>(find.byType(AuthScreen)).register,
-        isTrue,
+      final register = find.descendant(
+        of: find.byType(GuestBanner),
+        matching: find.widgetWithText(OutlinedButton, 'Daftar'),
       );
-
-      tester.state<NavigatorState>(find.byType(Navigator)).pop();
+      await tester.ensureVisible(register);
+      await tester.tap(register);
       await tester.pumpAndSettle();
-      final catalog = find.text('Katalog Spesies');
+      final registerScreen = find.byWidgetPredicate(
+        (widget) => widget is AuthScreen && widget.register,
+      );
+      expect(registerScreen, findsOneWidget);
+
+      await Navigator.of(tester.element(registerScreen)).maybePop();
+      await tester.pumpAndSettle();
+      expect(registerScreen, findsNothing);
+      final catalog = find.descendant(
+        of: find.byType(HomeQuickActions),
+        matching: find.text('Katalog Spesies'),
+      );
       await tester.ensureVisible(catalog);
       await tester.tap(catalog);
       await tester.pumpAndSettle();
@@ -45,7 +57,12 @@ void main() {
         tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
         0,
       );
-      final tabs = tester.widget<TabBar>(find.byType(TabBar));
+      final tabs = tester.widget<TabBar>(
+        find.descendant(
+          of: find.byType(KoleksiPage),
+          matching: find.byType(TabBar),
+        ),
+      );
       expect(tabs.controller?.index, 1);
     },
   );

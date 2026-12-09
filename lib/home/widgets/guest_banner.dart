@@ -44,7 +44,7 @@ class GuestBanner extends StatelessWidget {
             'Forum & Observasi Komunitas',
             'Diskusi dan amati tanaman.',
           ),
-          (Icons.person_outline, 'Akun', 'Kelola profil dan koleksi.'),
+          (Icons.person_outline, 'Profil & Akun', 'Kelola profil dan koleksi.'),
         ])
           ListTile(
             dense: true,

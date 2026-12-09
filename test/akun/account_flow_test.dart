@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:floranity_mobile/akun/account_controller.dart';
+import 'package:floranity_mobile/akun/screens/auth_screen.dart';
 import 'package:floranity_mobile/akun/screens/edit_profile_screen.dart';
 import 'package:floranity_mobile/akun/services/account_api.dart';
 import 'package:floranity_mobile/akun/services/django_session.dart';
@@ -220,39 +221,50 @@ void main() {
     await tester.tap(find.text('Start your plant Journey'));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Akun').hitTestable());
+    await tester.tap(find.widgetWithText(NavigationDestination, 'Akun'));
     await tester.pumpAndSettle();
     final registration = find.text('Belum punya akun? Daftar');
     await tester.ensureVisible(registration);
     await tester.tap(registration);
     await tester.pumpAndSettle();
 
-    final fields = find.byType(TextFormField);
-    await tester.enterText(fields.at(0), 'pakis');
-    await tester.enterText(fields.at(1), 'Password-123');
-    await tester.enterText(fields.at(2), 'Password-123');
+    final registerScreen = find.byWidgetPredicate(
+      (widget) => widget is AuthScreen && widget.register,
+    );
+    final registrationFields = find.descendant(
+      of: registerScreen,
+      matching: find.byType(TextFormField),
+    );
+    await tester.enterText(registrationFields.at(0), 'pakis');
+    await tester.enterText(registrationFields.at(1), 'Password-123');
+    await tester.enterText(registrationFields.at(2), 'Password-123');
 
-    final submit = find.widgetWithText(FilledButton, 'Daftar');
+    final submit = find.descendant(
+      of: registerScreen,
+      matching: find.widgetWithText(FilledButton, 'Daftar'),
+    );
     await tester.ensureVisible(submit);
     await tester.tap(submit);
     await tester.pump();
     expect(registerRequests, 1);
 
-    final navigator = Navigator.of(
-      tester.element(find.text('Mulai kebun ceritamu.')),
-    );
+    final navigator = Navigator.of(tester.element(registerScreen));
     await navigator.maybePop();
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
-    expect(find.text('Mulai kebun ceritamu.'), findsOneWidget);
+    expect(registerScreen, findsOneWidget);
 
     submission.complete(http.Response('{}', 201));
     await tester.pumpAndSettle();
     expect(find.text('Akun berhasil dibuat. Silakan masuk.'), findsOneWidget);
     expect(
-      tester.widget<TextFormField>(fields.first).controller?.text,
+      tester
+          .widget<TextFormField>(find.byType(TextFormField).first)
+          .controller
+          ?.text,
       'pakis',
     );
+    expect(registerScreen, findsNothing);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
