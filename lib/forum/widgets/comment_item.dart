@@ -1,46 +1,30 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
-import 'package:floranity_mobile/forum/data_model/comment.dart';
+
+import '../data_model/comment.dart';
 
 class CommentItem extends StatelessWidget {
-  const CommentItem({required this._comment, super.key, });
+  const CommentItem({super.key, required this.comment});
 
-  final Comment _comment;
+  final Comment comment;
 
   @override
   Widget build(BuildContext context) {
     return Column(
-      crossAxisAlignment: .start,
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row (
+        Wrap(
+          spacing: 8,
           children: [
             Text(
-              _comment.userUsername ?? "Anonymous",
-              style: TextStyle(
-                  fontWeight: .w600
-              ),
+              comment.userUsername ?? 'Anonim',
+              style: const TextStyle(fontWeight: FontWeight.w600),
             ),
-
-            SizedBox(width: 5.0,),
-
-            Text("•"),
-
-            SizedBox(width: 5.0,),
-
-            Text(
-              DateFormat('dd-MM-yyyy HH:mm').format(_comment.createdAt!),
-              style: TextStyle(
-                  fontWeight: .w500
-              ),
-            ),
-
-
+            if (comment.createdAt case final createdAt?)
+              Text(DateFormat('dd-MM-yyyy HH:mm').format(createdAt.toLocal())),
           ],
         ),
-
-        Text(
-          _comment.commentBody
-        )
+        Text(comment.commentBody),
       ],
     );
   }

@@ -1,10 +1,9 @@
 import 'package:floranity_mobile/forum/data_model/post.dart';
-import 'package:floranity_mobile/forum/screens/post_detail.dart';
 import 'package:floranity_mobile/forum/services/forum_api.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-class PostCreation extends StatefulWidget{
+class PostCreation extends StatefulWidget {
   const PostCreation({super.key});
 
   @override
@@ -22,35 +21,34 @@ class _PostCreationState extends State<PostCreation> {
   String? _errorMessage;
 
   Future<void> _createPost() async {
-    if(_formKey.currentState!.validate() != true) return;
+    if (_isLoading || !_formKey.currentState!.validate()) return;
 
     setState(() {
       _isLoading = true;
-      _errorMessage = "";
+      _errorMessage = null;
     });
 
     try {
       Post newPost = Post(
-        postTitle: _postTitleController.text, 
-        postBody: _postBodyController.text, 
-        tag: _selectedTag
+        postTitle: _postTitleController.text.trim(),
+        postBody: _postBodyController.text.trim(),
+        tag: _selectedTag,
       );
 
       await context.read<ForumApiClient>().createPost(newPost);
       if (!mounted) return;
 
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(builder:(context) => PostDetailPage(post: newPost))
-      );
-    } on ApiException {
+      Navigator.of(context).pop(true);
+    } on ForumApiException catch (error) {
       if (!mounted) return;
       setState(() {
-        _errorMessage = "Post gagal dibuat.";
+        _errorMessage = error.message;
       });
     } finally {
       if (mounted) {
-        setState(() {_isLoading = false;});
+        setState(() {
+          _isLoading = false;
+        });
       }
     }
   }
@@ -65,7 +63,7 @@ class _PostCreationState extends State<PostCreation> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text("Buat Post"),),
+      appBar: AppBar(title: const Text("Buat Post")),
       body: Form(
         key: _formKey,
         child: SingleChildScrollView(
@@ -79,16 +77,18 @@ class _PostCreationState extends State<PostCreation> {
                   padding: EdgeInsets.all(8.0),
                   child: TextFormField(
                     controller: _postTitleController,
+                    maxLength: 250,
                     decoration: InputDecoration(
                       hintText: "Judul post",
                       labelText: "Judul Post",
                       border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(5.0)
-                      )
+                        borderRadius: BorderRadius.circular(5.0),
+                      ),
                     ),
-                    validator: (value) => (value == null || value.trim().isEmpty)
-                                            ? "Judul post tidak boleh kosong"
-                                            : null,
+                    validator: (value) =>
+                        (value == null || value.trim().isEmpty)
+                        ? "Judul post tidak boleh kosong"
+                        : null,
                   ),
                 ),
 
@@ -102,12 +102,13 @@ class _PostCreationState extends State<PostCreation> {
                       hintText: "Isi konten post",
                       labelText: "Isi Konten Post",
                       border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(5.0)
-                      )
+                        borderRadius: BorderRadius.circular(5.0),
+                      ),
                     ),
-                    validator: (value) => (value == null || value.trim().isEmpty)
-                                            ? "Isi konten post tidak boleh kosong"
-                                            : null,
+                    validator: (value) =>
+                        (value == null || value.trim().isEmpty)
+                        ? "Isi konten post tidak boleh kosong"
+                        : null,
                   ),
                 ),
 
@@ -123,7 +124,10 @@ class _PostCreationState extends State<PostCreation> {
                     ),
                     initialValue: _selectedTag,
                     items: PostTag.values
-                        .map((t) => DropdownMenuItem(value: t, child: Text(t.label)))
+                        .map(
+                          (t) =>
+                              DropdownMenuItem(value: t, child: Text(t.label)),
+                        )
                         .toList(),
                     onChanged: (t) => setState(() => _selectedTag = t!),
                   ),
@@ -131,22 +135,26 @@ class _PostCreationState extends State<PostCreation> {
 
                 // Menampilkan pesan error
                 if (_errorMessage != null) ...[
-                  SizedBox(height: 12.0,),
+                  SizedBox(height: 12.0),
                   Text(
                     _errorMessage!,
                     style: TextStyle(
-                      color: Theme.of(context).colorScheme.error
+                      color: Theme.of(context).colorScheme.error,
                     ),
                   ),
                 ],
-                SizedBox(height: 16.0,),
+                SizedBox(height: 16.0),
 
                 // Tombol Submit
                 FilledButton(
                   onPressed: _isLoading ? null : _createPost,
                   style: const ButtonStyle(
-                    backgroundColor: WidgetStatePropertyAll(Color.fromARGB(255, 20, 59, 48),),
-                    padding: WidgetStatePropertyAll(EdgeInsets.symmetric(vertical: 10.0, horizontal: 16.0),),
+                    backgroundColor: WidgetStatePropertyAll(
+                      Color.fromARGB(255, 20, 59, 48),
+                    ),
+                    padding: WidgetStatePropertyAll(
+                      EdgeInsets.symmetric(vertical: 10.0, horizontal: 16.0),
+                    ),
                   ),
                   child: _isLoading
                       ? const SizedBox(
@@ -158,9 +166,9 @@ class _PostCreationState extends State<PostCreation> {
                 ),
               ],
             ),
-          ) 
+          ),
         ),
-      )
-    ); 
+      ),
+    );
   }
 }

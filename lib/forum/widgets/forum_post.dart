@@ -4,8 +4,15 @@ import 'package:flutter/material.dart';
 import 'package:floranity_mobile/forum/data_model/post.dart';
 
 class ForumPost extends StatelessWidget {
-  const ForumPost({super.key, required this._post});
-  final Post _post;
+  const ForumPost({
+    super.key,
+    required this.post,
+    required this.onChanged,
+    required this.onOpenAccount,
+  });
+  final Post post;
+  final VoidCallback onChanged;
+  final VoidCallback onOpenAccount;
 
   String _postTagLabel(PostTag postTag) {
     if (postTag == PostTag.question) {
@@ -42,10 +49,15 @@ class ForumPost extends StatelessWidget {
     return Card(
       child: InkWell(
         borderRadius: BorderRadius.circular(12.0),
-        onTap: () => Navigator.push(
-          context,
-          MaterialPageRoute(builder:(context) => PostDetailPage(post: _post),)
-        ), 
+        onTap: () => Navigator.of(context).push<void>(
+          MaterialPageRoute(
+            builder: (_) => PostDetailPage(
+              post: post,
+              onChanged: onChanged,
+              onOpenAccount: onOpenAccount,
+            ),
+          ),
+        ),
         child: Padding(
           padding: EdgeInsets.all(16.0),
           child: Column(
@@ -54,66 +66,66 @@ class ForumPost extends StatelessWidget {
               Row(
                 mainAxisAlignment: .spaceBetween,
                 children: [
-                  Row(
-                    children: [
-                      Text(
-                        _post.authorUsername ?? "Anonymous",
-                        style: TextStyle(
-                            fontWeight: .w600
+                  Flexible(
+                    child: Wrap(
+                      spacing: 5,
+                      children: [
+                        Text(
+                          post.authorUsername ?? "Anonymous",
+                          style: TextStyle(fontWeight: .w600),
                         ),
-                      ),
-                      SizedBox(width: 5.0,),
-                      Text("•"),
-                      SizedBox(width: 5.0,),
-                      Text(
-                        DateFormat('dd-MM-yyyy HH:mm').format(_post.createdAt!),
-                        style: TextStyle(
-                            fontWeight: .w500
-                        ),
-                      ),
-                    ],
+                        Text("•"),
+                        if (post.createdAt case final createdAt?)
+                          Text(
+                            DateFormat('dd-MM-yyyy HH:mm')
+                                .format(createdAt.toLocal()),
+                            style: TextStyle(fontWeight: .w500),
+                          ),
+                      ],
+                    ),
                   ),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12.0, vertical: 4.0),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12.0,
+                      vertical: 4.0,
+                    ),
                     decoration: BoxDecoration(
-                      color: _tagBackgroundColor(_post.tag),
+                      color: _tagBackgroundColor(post.tag),
                       borderRadius: BorderRadius.circular(20.0),
                     ),
                     child: Text(
-                      _postTagLabel(_post.tag),
+                      _postTagLabel(post.tag),
                       style: TextStyle(
-                        color: _tagTextColor(_post.tag),
+                        color: _tagTextColor(post.tag),
                         fontSize: 12.0,
                         fontWeight: FontWeight.w500,
                       ),
                     ),
-                  )
+                  ),
                 ],
               ),
 
               SizedBox(height: 16),
 
               Text(
-                _post.postTitle,
+                post.postTitle,
                 style: TextStyle(
-                  fontWeight: .w700, 
+                  fontWeight: .w700,
                   fontSize: 16.0,
-                  color: Theme.of(context).colorScheme.inverseSurface
+                  color: Theme.of(context).colorScheme.inverseSurface,
                 ),
               ),
 
               Text(
-                _post.postBody,
+                post.postBody,
                 maxLines: 3,
                 overflow: .ellipsis,
-                style: TextStyle(
-                  color: Theme.of(context).colorScheme.primary
-                ),
+                style: TextStyle(color: Theme.of(context).colorScheme.primary),
               ),
             ],
           ),
-        ) 
-      )
-    ); 
-  } 
+        ),
+      ),
+    );
+  }
 }

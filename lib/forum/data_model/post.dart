@@ -16,47 +16,47 @@ enum PostTag {
 
 @JsonSerializable(fieldRename: FieldRename.snake)
 class Post {
-    const Post({
-        required this.postTitle,
-        required this.postBody,
-        required this.tag,
-        this.isUserLikes,
-        this.isUserBookmarks,
-        this.likesCount,
-        this.createdAt,
-        this.postId,
-        this.authorId,
-        this.authorUsername,
-    });
+  const Post({
+    required this.postTitle,
+    required this.postBody,
+    required this.tag,
+    this.isUserLikes,
+    this.isUserBookmarks,
+    this.likesCount,
+    this.createdAt,
+    this.postId,
+    this.authorId,
+    this.authorUsername,
+  });
 
-    factory Post.fromJson(Map<String, dynamic> json) => _$PostFromJson(json);
+  factory Post.fromJson(Map<String, dynamic> json) => _$PostFromJson(json);
 
-    @JsonKey(name: "id", includeToJson: false)
-    final String? postId;
+  @JsonKey(name: "id", includeToJson: false)
+  final String? postId;
 
-    @JsonKey(name: "author", includeToJson: false)
-    final int? authorId;
+  @JsonKey(name: "author", includeToJson: false)
+  final int? authorId;
 
-    @JsonKey(includeToJson: false)
-    final String? authorUsername;
+  @JsonKey(includeToJson: false)
+  final String? authorUsername;
 
-    final String postTitle;
-    final String postBody;
+  final String postTitle;
+  final String postBody;
 
-    @JsonKey(unknownEnumValue: PostTag.question)
-    final PostTag tag;
+  @JsonKey(unknownEnumValue: PostTag.question)
+  final PostTag tag;
 
-    @JsonKey(includeToJson: false)
-    final DateTime? createdAt;
+  @JsonKey(includeToJson: false)
+  final DateTime? createdAt;
 
-    @JsonKey(includeToJson: false)
-    final int? likesCount;
+  @JsonKey(includeToJson: false)
+  final int? likesCount;
 
-    @JsonKey(includeToJson: false)
-    final bool? isUserLikes;
+  @JsonKey(includeToJson: false)
+  final bool? isUserLikes;
 
-    @JsonKey(includeToJson: false)
-    final bool? isUserBookmarks;
+  @JsonKey(includeToJson: false)
+  final bool? isUserBookmarks;
 
-    Map<String, dynamic> toJson() => _$PostToJson(this);
+  Map<String, dynamic> toJson() => _$PostToJson(this);
 }

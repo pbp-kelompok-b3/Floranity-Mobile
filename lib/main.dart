@@ -1,4 +1,3 @@
-import 'package:floranity_mobile/forum/services/auth_state.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:provider/provider.dart';
@@ -8,6 +7,7 @@ import 'package:floranity_mobile/akun/services/account_api.dart';
 import 'package:floranity_mobile/akun/services/django_session.dart';
 import 'package:floranity_mobile/akun/akun_page.dart';
 import 'package:floranity_mobile/forum/forum_page.dart';
+import 'package:floranity_mobile/forum/services/forum_api.dart';
 import 'package:floranity_mobile/home/screens/landing_page.dart';
 import 'package:floranity_mobile/home/screens/home_page.dart';
 import 'package:floranity_mobile/akun/screens/auth_screen.dart';
@@ -16,64 +16,61 @@ import 'package:floranity_mobile/koleksi/koleksi_page.dart';
 import 'package:floranity_mobile/koleksi/theme/koleksi_theme.dart';
 import 'package:floranity_mobile/schedule/schedule_page.dart';
 import 'package:floranity_mobile/navigation/floranity_navigation_bar.dart';
-import 'package:floranity_mobile/forum/services/forum_api.dart';
-import 'package:provider/provider.dart';
 
 void main() {
-  runApp(MyApp(forumApiClient: ForumApiClient(),));
+  runApp(const MyApp());
 }
 
 class MyApp extends StatelessWidget {
-  const MyApp({super.key, this.accountApi, this.forumApiClient});
+  const MyApp({super.key, this.accountApi});
 
   final AccountApi? accountApi;
-  final ForumApiClient? forumApiClient;
 
   @override
   Widget build(BuildContext context) {
-    return MultiProvider(
-      providers: [
-        Provider(create:(context) => forumApiClient),
-        ChangeNotifierProvider(
-          create: (_) =>
-              AccountController(accountApi ?? AccountApi(DjangoSession())),
-          child: Builder(
-            builder: (context) => MaterialApp(
-              title: 'Floranity',
-              locale: const Locale('id'),
-              supportedLocales: const [Locale('id')],
-              localizationsDelegates: GlobalMaterialLocalizations.delegates,
-              debugShowCheckedModeBanner: false,
-              theme: ThemeData(
-                colorScheme: ColorScheme.fromSeed(
-                  seedColor: const Color(0xff244d3b),
-                ),
-                fontFamily: 'DM Sans',
-                scaffoldBackgroundColor: KoleksiColors.paper,
-                appBarTheme: const AppBarThemeData(
-                  backgroundColor: KoleksiColors.surface,
-                  foregroundColor: KoleksiColors.leaf,
-                  surfaceTintColor: Colors.transparent,
-                ),
-                useMaterial3: true,
+    return ChangeNotifierProvider(
+      create: (_) =>
+          AccountController(accountApi ?? AccountApi(DjangoSession())),
+      child: Provider<ForumApiClient>(
+        create: (context) =>
+            ForumApiClient(context.read<AccountController>().api.session),
+        child: Builder(
+          builder: (context) => MaterialApp(
+            title: 'Floranity',
+            locale: const Locale('id'),
+            supportedLocales: const [Locale('id')],
+            localizationsDelegates: GlobalMaterialLocalizations.delegates,
+            debugShowCheckedModeBanner: false,
+            theme: ThemeData(
+              colorScheme: ColorScheme.fromSeed(
+                seedColor: const Color(0xff244d3b),
               ),
-              home: const LandingPage(),
-              routes: {'/app': (_) => const MainNavigationPage()},
-              onGenerateRoute: (settings) {
-                final path = Uri.tryParse(settings.name ?? '')?.pathSegments ?? [];
-                if (path.length != 2 || path.first != 'profil') return null;
-                final userId = int.tryParse(path.last);
-                if (userId == null || userId < 1) return null;
-                final api = context.read<AccountController>().api;
-                return MaterialPageRoute<void>(
-                  settings: settings,
-                  builder: (_) => PublicProfileScreen(api: api, userId: userId),
-                );
-              },
+              fontFamily: 'DM Sans',
+              scaffoldBackgroundColor: KoleksiColors.paper,
+              appBarTheme: const AppBarThemeData(
+                backgroundColor: KoleksiColors.surface,
+                foregroundColor: KoleksiColors.leaf,
+                surfaceTintColor: Colors.transparent,
+              ),
+              useMaterial3: true,
             ),
+            home: const LandingPage(),
+            routes: {'/app': (_) => const MainNavigationPage()},
+            onGenerateRoute: (settings) {
+              final path =
+                  Uri.tryParse(settings.name ?? '')?.pathSegments ?? [];
+              if (path.length != 2 || path.first != 'profil') return null;
+              final userId = int.tryParse(path.last);
+              if (userId == null || userId < 1) return null;
+              final api = context.read<AccountController>().api;
+              return MaterialPageRoute<void>(
+                settings: settings,
+                builder: (_) => PublicProfileScreen(api: api, userId: userId),
+              );
+            },
           ),
-        )  
-      ]
+        ),
+      ),
     );
   }
 }
@@ -159,7 +156,10 @@ class _MainNavigationPageState extends State<MainNavigationPage> {
               createRequest: _createLogRequest,
               onOpenAccount: () => _selectTab(3),
             ),
-            ForumPage(onOpenCatalog: () => _openCollection(catalog: true)),
+            ForumPage(
+              active: _selectedIndex == 2,
+              onOpenAccount: () => _selectTab(3),
+            ),
             const AkunPage(),
             SchedulePage(
               active: _selectedIndex == 4,

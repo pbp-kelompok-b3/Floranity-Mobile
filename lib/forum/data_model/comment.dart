@@ -13,11 +13,12 @@ class Comment {
     required this.commentBody,
   });
 
-  factory Comment.fromJson(Map<String, dynamic> json) => _$CommentFromJson(json);
+  factory Comment.fromJson(Map<String, dynamic> json) =>
+      _$CommentFromJson(json);
 
   @JsonKey(name: "user", includeToJson: false)
   final int? userId;
-  
+
   @JsonKey(includeToJson: false)
   final String? userUsername;
 

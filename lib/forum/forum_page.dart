@@ -1,92 +1,92 @@
-import 'package:floranity_mobile/forum/screens/post_creation.dart';
-import 'package:floranity_mobile/forum/services/auth_state.dart';
-import 'package:floranity_mobile/forum/widgets/login_popup.dart';
 import 'package:flutter/material.dart';
-import 'package:floranity_mobile/forum/widgets/forum_feed_tab.dart';
 import 'package:provider/provider.dart';
 
-enum ForumFeedType { homePage, myPost, likedPost, bookmarkedPost }
+import '../akun/account_controller.dart';
+import 'screens/post_creation.dart';
+import 'services/forum_api.dart';
+import 'widgets/forum_feed_tab.dart';
 
 class ForumPage extends StatefulWidget {
-  const ForumPage({super.key});
+  const ForumPage({
+    super.key,
+    required this.active,
+    required this.onOpenAccount,
+  });
+
+  final bool active;
+  final VoidCallback onOpenAccount;
 
   @override
   State<ForumPage> createState() => _ForumPageState();
 }
 
 class _ForumPageState extends State<ForumPage> {
+  int _feedRevision = 0;
+
   @override
   Widget build(BuildContext context) {
-    bool loggedIn = context.watch<AuthState>().isLoggedIn;
+    if (!widget.active) return const SizedBox.shrink();
+    final profileId = context.select(
+      (AccountController account) => account.profile?.userId,
+    );
+    final loggedIn = profileId != null;
 
-    return Stack(
-      children: [
-        DefaultTabController(
-          length: 4, 
-          child: Builder(
-            builder: (context) {
-              return Column(
-                children: [
-                  TabBar(
-                    isScrollable: true,
-                    tabAlignment: .start,
-                    onTap: (tabIndex) {
-                      if (!loggedIn && tabIndex != 0) {
-                        showLoginPopup(context);
-                        DefaultTabController.of(context).animateTo(0);
-                      }
-                    },
-                    tabs: [
-                      Tab(text: 'Beranda'),
-                      Tab(text: 'Post Saya'),
-                      Tab(text: 'Post Disukai'),
-                      Tab(text: 'Post Tersimpan'),
-                    ]
-                  ),
-                  Expanded(child: TabBarView(
-                    children: [
-                      ForumFeedTab(type: ForumFeedType.homePage),
-                      ForumFeedTab(type: ForumFeedType.myPost),
-                      ForumFeedTab(type: ForumFeedType.likedPost),
-                      ForumFeedTab(type: ForumFeedType.bookmarkedPost)
-                    ]
-                    )
-                  )
-                ],
-              );
-            }
-          ) 
-        ),
-
-        Positioned(
-          bottom: 10,
-          right: 10,
-          child: FilledButton(
-            style: ButtonStyle(
-              padding: WidgetStatePropertyAll(EdgeInsets.all(25.0)),
-              shape: WidgetStatePropertyAll(CircleBorder()),
-              backgroundColor: WidgetStatePropertyAll(Color.fromARGB(255, 20, 59, 48))
+    return DefaultTabController(
+      key: ValueKey(profileId),
+      length: 4,
+      child: Scaffold(
+        body: Column(
+          children: [
+            const TabBar(
+              isScrollable: true,
+              tabAlignment: TabAlignment.start,
+              tabs: [
+                Tab(text: 'Beranda'),
+                Tab(text: 'Post Saya'),
+                Tab(text: 'Post Disukai'),
+                Tab(text: 'Post Tersimpan'),
+              ],
             ),
-            onPressed:() {
-              if (!loggedIn) {
-                showLoginPopup(context);
-                return;
-              }
-              Navigator.push(
-                context, 
-                MaterialPageRoute(builder: (context) => PostCreation())
-              );
-            }, 
-            child: Icon(
-              Icons.add,
-              color: Colors.white,
-            )
-          )
-        )
-      ],
+            Expanded(
+              child: TabBarView(
+                children: [
+                  for (final type in ForumFeedType.values)
+                    if (loggedIn || type == ForumFeedType.homePage)
+                      ForumFeedTab(
+                        key: ValueKey((type, _feedRevision)),
+                        type: type,
+                        onChanged: _refreshFeeds,
+                        onOpenAccount: widget.onOpenAccount,
+                      )
+                    else
+                      Center(
+                        child: FilledButton.tonal(
+                          onPressed: widget.onOpenAccount,
+                          child: const Text('Masuk ke Akun'),
+                        ),
+                      ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        floatingActionButton: FloatingActionButton(
+          heroTag: 'forum-create-post',
+          tooltip: 'Buat post',
+          onPressed: loggedIn ? _openPostCreation : widget.onOpenAccount,
+          child: const Icon(Icons.add),
+        ),
+      ),
     );
   }
+
+  void _refreshFeeds() {
+    if (mounted) setState(() => _feedRevision++);
+  }
+
+  Future<void> _openPostCreation() async {
+    final created = await Navigator.of(context)
+        .push<bool>(MaterialPageRoute(builder: (_) => const PostCreation()));
+    if (created == true) _refreshFeeds();
+  }
 }
-
-  
-

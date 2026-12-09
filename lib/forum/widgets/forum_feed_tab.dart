@@ -1,72 +1,49 @@
 import 'package:flutter/material.dart';
-import 'package:floranity_mobile/forum/forum_page.dart';
-import 'package:floranity_mobile/forum/data_model/post.dart';
-import 'package:floranity_mobile/forum/services/forum_api.dart';
-import 'package:floranity_mobile/forum/widgets/forum_post.dart';
-import 'package:floranity_mobile/forum/services/auth_state.dart';
 import 'package:provider/provider.dart';
 
+import '../data_model/post.dart';
+import '../services/forum_api.dart';
+import 'forum_post.dart';
+
 class ForumFeedTab extends StatefulWidget {
-  const ForumFeedTab({super.key, required this.type});
+  const ForumFeedTab({
+    super.key,
+    required this.type,
+    required this.onChanged,
+    required this.onOpenAccount,
+  });
 
   final ForumFeedType type;
+  final VoidCallback onChanged;
+  final VoidCallback onOpenAccount;
 
   @override
   State<ForumFeedTab> createState() => _ForumFeedTabState();
 }
 
 class _ForumFeedTabState extends State<ForumFeedTab> {
-  Future<List<Post>>? _posts;
-
-  late bool userOnly;
-  late bool bookmarkedOnly;
-  late bool likedOnly;
-
-  bool get requiredLoggedIn => userOnly || bookmarkedOnly | likedOnly;
+  late Future<List<Post>> _posts;
 
   @override
   void initState() {
     super.initState();
-
-    userOnly = widget.type == ForumFeedType.myPost;
-    bookmarkedOnly = widget.type == ForumFeedType.bookmarkedPost;
-    likedOnly = widget.type == ForumFeedType.likedPost;
-  }
-
-  Future<List<Post>> _fetch() {
-    return context.read<ForumApiClient>().getPosts(
-      userOnly: userOnly,
-      bookmarkedOnly: bookmarkedOnly,
-      likedOnly: likedOnly 
-    );
+    _posts = context.read<ForumApiClient>().getPosts(widget.type);
   }
 
   Future<void> _reload() async {
-    final future = _fetch(); 
-
-    setState(() {
-      _posts = future;
-    });
-
-    await future;
+    final posts = context.read<ForumApiClient>().getPosts(widget.type);
+    setState(() => _posts = posts);
+    await posts.then<void>((_) {}, onError: (Object _) {});
   }
 
   @override
   Widget build(BuildContext context) {
-    bool isLoggedIn = context.watch<AuthState>().isLoggedIn;
-
-    if (requiredLoggedIn && !isLoggedIn) {
-      return const SizedBox.shrink();
-    }
-
-    _posts = _posts ?? _fetch();
-
-    return FutureBuilder(
-      future: _posts, 
+    return FutureBuilder<List<Post>>(
+      future: _posts,
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const Center(child: CircularProgressIndicator());
-          }
+        }
 
         if (snapshot.hasError) {
           return Center(
@@ -76,44 +53,40 @@ class _ForumFeedTabState extends State<ForumFeedTab> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    'Gagal untuk memuat post: \n${snapshot.error}',
+                    'Gagal memuat post. ${snapshot.error}',
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 12),
-                  ElevatedButton.icon(
+                  FilledButton.tonal(
                     onPressed: _reload,
-                    icon: const Icon(Icons.refresh),
-                    label: const Text('Coba Lagi'),
+                    child: const Text('Coba Lagi'),
                   ),
                 ],
               ),
-            )
+            ),
           );
         }
 
-        final posts = snapshot.data ?? const <Post>[];
-        if (posts.isEmpty) {
-          return Center(
-            child: RefreshIndicator(
-              onRefresh: _reload,
-              child: SingleChildScrollView(
-                child: Text("Post tidak ditemukan")
-              )
-            ) ,
-          );
-        }
-
+        final posts = snapshot.requireData;
         return RefreshIndicator(
-          onRefresh: _reload, 
-          child: Padding(
-            padding: EdgeInsets.all(16.0),
-            child: ListView(
-            physics: AlwaysScrollableScrollPhysics(),
-            children: posts.map((item) => ForumPost(post: item)).toList(),
+          onRefresh: _reload,
+          child: ListView.builder(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 88),
+            itemCount: posts.isEmpty ? 1 : posts.length,
+            itemBuilder: (context, index) {
+              if (posts.isEmpty) {
+                return const Center(child: Text('Post tidak ditemukan'));
+              }
+              return ForumPost(
+                post: posts[index],
+                onChanged: widget.onChanged,
+                onOpenAccount: widget.onOpenAccount,
+              );
+            },
           ),
-          ) 
         );
-      }
+      },
     );
   }
 }

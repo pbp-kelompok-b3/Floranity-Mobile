@@ -49,6 +49,3 @@ app.*.map.json
 
 # Local Flutter configuration
 /config_dev.json
-
-# Generated json_serializable files
-*.g.dart
