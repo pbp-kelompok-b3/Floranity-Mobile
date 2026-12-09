@@ -1,12 +1,16 @@
-import 'package:flutter/material.dart';
 import 'package:floranity_mobile/akun/account_controller.dart';
-import 'package:floranity_mobile/akun/services/account_api.dart';
+import 'package:floranity_mobile/akun/screens/auth_screen.dart';
 import 'package:floranity_mobile/akun/services/django_session.dart';
+import 'package:floranity_mobile/koleksi/models/tanaman.dart';
+import 'package:floranity_mobile/koleksi/services/koleksi_api_client.dart';
+import 'package:floranity_mobile/koleksi/widgets/koleksi_route.dart';
+import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../journal_api.dart';
 import '../models/journal_data.dart';
 import '../theme/journal_style.dart';
+import 'journal_entry_card.dart';
 import 'journal_form.dart';
 
 class JournalPage extends StatelessWidget {
@@ -25,43 +29,41 @@ class JournalPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (this.account case final controller?) {
+    if (account case final controller?) {
       return ListenableBuilder(
         listenable: controller,
         builder: (context, _) => _buildView(controller),
       );
     }
-    final account = context.watch<AccountController?>();
-    if (account == null) {
-      return ChangeNotifierProvider(
-        create: (_) => AccountController(AccountApi(DjangoSession())),
-        child: Builder(
-          builder: (context) => _buildView(context.watch<AccountController>()),
-        ),
-      );
-    }
-    return _buildView(account);
+    return _buildView(context.watch<AccountController>());
   }
 
-  Widget _buildView(AccountController account) => _JournalView(
-    key: ValueKey(account.profile?.userId),
-    account: account,
-    plantId: plantId,
-    active: active,
-    onEntriesChanged: onEntriesChanged,
-  );
+  Widget _buildView(AccountController controller) {
+    final userId = controller.profile?.userId;
+    if (userId == null) {
+      return AuthScreen(key: ObjectKey(controller), account: controller);
+    }
+    final session = controller.api.session;
+    return _JournalView(
+      key: ValueKey((session, session.revision, userId, plantId)),
+      session: session,
+      plantId: plantId,
+      active: active,
+      onEntriesChanged: onEntriesChanged,
+    );
+  }
 }
 
 class _JournalView extends StatefulWidget {
   const _JournalView({
     super.key,
-    required this.account,
+    required this.session,
     required this.plantId,
     required this.active,
     this.onEntriesChanged,
   });
 
-  final AccountController account;
+  final DjangoSession session;
   final int? plantId;
   final bool active;
   final VoidCallback? onEntriesChanged;
@@ -71,50 +73,46 @@ class _JournalView extends StatefulWidget {
 }
 
 class _JournalViewState extends State<_JournalView> {
-  late final _api = JournalApi(widget.account.api.session);
+  late final _api = JournalApi(widget.session);
+  late final _collection = KoleksiApiClient(widget.session);
+
   final _search = TextEditingController();
-  final _username = TextEditingController();
-  final _password = TextEditingController();
-  final _loginForm = GlobalKey<FormState>();
-  String _activity = '';
-  String _health = '';
-  String _plant = '';
+  String? _activity;
+  String? _health;
+  int? _plantId;
   String? _error;
-  bool _busy = false;
-  bool _reloadOnIdle = false;
   String? _pendingDelete;
+  bool _busy = false;
+  bool _refreshPending = false;
+  bool _formOpen = false;
   bool _filteredResults = false;
-  List<JournalData> _logs = [];
-  List<JournalData> _plants = [];
-  JournalData _choices = {};
-  JournalData? get _scopedPlant =>
-      _plants.where((item) => item['id'] == widget.plantId).firstOrNull;
+  List<JournalEntry> _logs = [];
+  List<Tanaman> _plants = [];
+  JournalChoices _choices = const JournalChoices();
+
+  Tanaman? get _scopedPlant =>
+      _plants.where((plant) => plant.id == widget.plantId).firstOrNull;
 
   bool get _canCreate =>
       !_busy &&
-      _choices.isNotEmpty &&
+      _choices.activities.isNotEmpty &&
       (widget.plantId == null || _scopedPlant != null);
 
   @override
   void initState() {
     super.initState();
-    if (widget.active && widget.account.profile != null) _run(_load);
+    if (widget.active) _refresh();
   }
 
   @override
   void didUpdateWidget(covariant _JournalView oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.active && !oldWidget.active && widget.account.profile != null) {
-      _reloadOnIdle = _busy;
-      if (!_busy) _run(_load);
-    }
+    if (widget.active && !oldWidget.active) _refresh();
   }
 
   @override
   void dispose() {
     _search.dispose();
-    _username.dispose();
-    _password.dispose();
     super.dispose();
   }
 
@@ -131,77 +129,88 @@ class _JournalViewState extends State<_JournalView> {
     } finally {
       if (mounted) {
         setState(() => _busy = false);
-        if (_reloadOnIdle && widget.active) {
-          _reloadOnIdle = false;
-          await _run(_load);
+        if (_refreshPending) {
+          _refreshPending = false;
+          if (widget.active) await _refresh();
         }
       }
     }
   }
 
-  Future<void> _load() async {
-    final search = _search.text.trim();
-    try {
-      final choices = await _api.choices();
-      if (!mounted) return;
-      final plants = await _api.plants();
-      if (!mounted) return;
-      final plant = plants.any((item) => item['id'].toString() == _plant)
-          ? _plant
-          : '';
-      final query = {
-        if (search.isNotEmpty) 'q': search,
-        if (_activity.isNotEmpty) 'activity': _activity,
-        if (_health.isNotEmpty) 'health_status': _health,
-        if (widget.plantId != null || plant.isNotEmpty)
-          'plant': widget.plantId?.toString() ?? plant,
-      };
-      final logs = await _api.logs(query);
-      if (!mounted) return;
-      setState(() {
-        _plant = plant;
-        _choices = choices;
-        _plants = plants;
-        _logs = logs;
-        _filteredResults =
-            query.keys.any((key) => key != 'plant') || plant.isNotEmpty;
-        if (!logs.any((log) => log['id'] == _pendingDelete)) {
-          _pendingDelete = null;
-        }
-      });
-    } catch (_) {
-      if (mounted) setState(() => _logs = []);
-      rethrow;
-    }
-  }
-
-  Future<void> _login() async {
-    if (_busy ||
-        widget.account.busy ||
-        _loginForm.currentState?.validate() != true) {
+  Future<void> _refresh() async {
+    if (_busy) {
+      _refreshPending = true;
       return;
     }
     await _run(() async {
-      await widget.account.login(_username.text, _password.text);
-      if (mounted) _password.clear();
+      final choices = await _api.choices();
+      if (!mounted) return;
+      final plants = await _collection.fetchKoleksi();
+      if (!mounted) return;
+
+      setState(() {
+        _choices = choices;
+        _plants = plants;
+        if (!plants.any((plant) => plant.id == _plantId)) _plantId = null;
+        if (!choices.activities.any((choice) => choice.value == _activity)) {
+          _activity = null;
+        }
+        if (!choices.healthStatuses.any((choice) => choice.value == _health)) {
+          _health = null;
+        }
+      });
+      await _loadEntries();
     });
   }
 
-  void _notice(String message) {
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(message)));
+  Future<void> _loadEntries() async {
+    final search = _search.text.trim();
+    final activity = _activity;
+    final health = _health;
+    final plant = widget.plantId ?? _plantId;
+    final logs = await _api.logs({
+      if (search.isNotEmpty) 'q': search,
+      'activity': ?activity,
+      'health_status': ?health,
+      if (plant != null) 'plant': plant.toString(),
+    });
+    if (!mounted) return;
+    setState(() {
+      _logs = logs;
+      _filteredResults =
+          search.isNotEmpty ||
+          activity != null ||
+          health != null ||
+          _plantId != null;
+      if (!_logs.any((log) => log.id == _pendingDelete)) _pendingDelete = null;
+    });
+  }
+
+  void _applyFilters() {
+    FocusManager.instance.primaryFocus?.unfocus();
+    _run(_loadEntries);
   }
 
   void _resetFilters() {
     _search.clear();
-    _plant = _activity = _health = '';
-    _run(_load);
+    _plantId = null;
+    _activity = null;
+    _health = null;
+    _applyFilters();
   }
 
-  Future<void> _edit([JournalData? log]) async {
+  void _notice(String message) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _edit([JournalEntry? log]) async {
+    if (_busy || _formOpen) return;
+    _formOpen = true;
     final saved = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(
-        builder: (_) => JournalForm(
+      buildKoleksiRoute(
+        JournalForm(
           api: _api,
           choices: _choices,
           plants: _plants,
@@ -211,99 +220,49 @@ class _JournalViewState extends State<_JournalView> {
       ),
     );
     if (!mounted) return;
-    if (widget.account.profile == null) {
-      await _run(() async {
-        throw const JournalException(
-          'Silakan masuk kembali untuk membuka jurnal.',
-        );
-      });
-    } else if (saved == true) {
-      widget.onEntriesChanged?.call();
-      _notice(log == null ? 'Catatan ditambahkan.' : 'Perubahan disimpan.');
-      await _run(_load);
-    }
+    _formOpen = false;
+    if (saved != true) return;
+    widget.onEntriesChanged?.call();
+    _notice(log == null ? 'Catatan ditambahkan.' : 'Perubahan disimpan.');
+    await _run(_loadEntries);
   }
 
-  Future<void> _confirmDelete(String id) async {
-    await _run(() async {
-      await _api.delete(id);
-      if (!mounted) return;
-      widget.onEntriesChanged?.call();
-      setState(() {
-        _logs.removeWhere((item) => item['id'] == id);
-        _pendingDelete = null;
-      });
-      _notice('Catatan dihapus.');
+  Future<void> _delete(String id) => _run(() async {
+    await _api.delete(id);
+    if (!mounted) return;
+    widget.onEntriesChanged?.call();
+    setState(() {
+      _logs = _logs.where((entry) => entry.id != id).toList();
+      _pendingDelete = null;
     });
+    _notice('Catatan dihapus.');
+  });
+
+  Widget _filter<T>(
+    String label,
+    T? value,
+    List<DropdownMenuItem<T>> items,
+    ValueChanged<T?> change,
+  ) {
+    // DropdownButton treats a null item as a hint, so use a separate reset item.
+    return DropdownButton<(T?,)>(
+      isExpanded: true,
+      value: (value,),
+      items: [
+        DropdownMenuItem(value: (null,), child: Text(label)),
+        for (final item in items)
+          DropdownMenuItem(value: (item.value,), child: item.child),
+      ],
+      onChanged: _busy
+          ? null
+          : (selected) {
+              change(selected?.$1);
+              _applyFilters();
+            },
+    );
   }
 
-  Widget _filter(
-    String label,
-    String value,
-    List<DropdownMenuItem<String>> items,
-    ValueChanged<String> change,
-  ) => DropdownButton<String>(
-    isExpanded: true,
-    value: value,
-    items: [
-      DropdownMenuItem(value: '', child: Text(label)),
-      ...items,
-    ],
-    onChanged: _busy
-        ? null
-        : (selected) {
-            change(selected!);
-            _run(_load);
-          },
-  );
-
-  Widget _signIn() => ListView(
-    padding: const EdgeInsets.all(24),
-    children: [
-      Text('Jurnal tanaman', style: JournalStyle.heading),
-      const SizedBox(height: 8),
-      const Text('Masuk dengan akun Floranity untuk membuka jurnal tanamanmu.'),
-      if (_error != null)
-        _errorText()
-      else if (widget.account.sessionNotice case final String notice)
-        Text(notice),
-      const SizedBox(height: 20),
-      Form(
-        key: _loginForm,
-        child: Column(
-          children: [
-            TextFormField(
-              enabled: !_busy && !widget.account.busy,
-              controller: _username,
-              decoration: const InputDecoration(labelText: 'Nama pengguna'),
-              autofillHints: const [AutofillHints.username],
-              validator: (value) =>
-                  value!.trim().isEmpty ? 'Masukkan nama pengguna.' : null,
-            ),
-            const SizedBox(height: 12),
-            TextFormField(
-              enabled: !_busy && !widget.account.busy,
-              controller: _password,
-              decoration: const InputDecoration(labelText: 'Kata sandi'),
-              obscureText: true,
-              autofillHints: const [AutofillHints.password],
-              validator: (value) =>
-                  value!.isEmpty ? 'Masukkan kata sandi.' : null,
-              onFieldSubmitted: (_) => _login(),
-            ),
-          ],
-        ),
-      ),
-      const SizedBox(height: 20),
-      FilledButton(
-        onPressed: _busy || widget.account.busy ? null : _login,
-        child: const Text('Masuk'),
-      ),
-      if (_busy) const LinearProgressIndicator(semanticsLabel: 'Memuat jurnal'),
-    ],
-  );
-
-  Widget _errorText() => Padding(
+  Widget _errorText(BuildContext context) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 8),
     child: Semantics(
       liveRegion: true,
@@ -322,296 +281,144 @@ class _JournalViewState extends State<_JournalView> {
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 720),
-          child: _content(),
+          child: Builder(builder: _content),
         ),
       ),
     ),
   );
 
-  Widget _content() {
-    if (widget.account.profile == null) return _signIn();
-    return RefreshIndicator(
-      onRefresh: () => _run(_load),
-      child: ListView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Semantics(
-                      header: true,
-                      child: Text(
-                        'Jurnal tanaman',
-                        style: JournalStyle.heading,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    const Text(
-                      'Catatan terbaru tampil lebih dulu.',
-                      style: TextStyle(color: JournalStyle.muted),
-                    ),
-                  ],
-                ),
-              ),
-              if (widget.plantId == null)
-                IconButton(
-                  tooltip: 'Keluar',
-                  onPressed: _busy || widget.account.busy
-                      ? null
-                      : () => _run(widget.account.logout),
-                  icon: const Icon(Icons.logout),
-                ),
-            ],
+  Widget _content(BuildContext context) {
+    final controls = <Widget>[
+      Semantics(
+        header: true,
+        child: const Text('Jurnal tanaman', style: JournalStyle.heading),
+      ),
+      const SizedBox(height: 6),
+      const Text(
+        'Catatan terbaru tampil lebih dulu.',
+        style: TextStyle(color: JournalStyle.muted),
+      ),
+      const SizedBox(height: 16),
+      FilledButton.icon(
+        onPressed: _canCreate ? _edit : null,
+        icon: const Icon(Icons.add),
+        label: const Text('Tambah catatan'),
+      ),
+      const SizedBox(height: 14),
+      TextField(
+        controller: _search,
+        enabled: !_busy,
+        textInputAction: TextInputAction.search,
+        onSubmitted: (_) => _applyFilters(),
+        decoration: InputDecoration(
+          labelText: 'Cari catatan',
+          suffixIcon: IconButton(
+            tooltip: 'Cari',
+            onPressed: _busy ? null : _applyFilters,
+            icon: const Icon(Icons.search),
           ),
-          const SizedBox(height: 16),
-          FilledButton.icon(
-            onPressed: _canCreate ? _edit : null,
-            icon: const Icon(Icons.add),
-            label: const Text('Tambah catatan'),
-          ),
-          const SizedBox(height: 14),
-          TextField(
-            controller: _search,
-            enabled: !_busy && !widget.account.busy,
-            textInputAction: TextInputAction.search,
-            onSubmitted: (_) => _run(_load),
-            decoration: InputDecoration(
-              labelText: 'Cari catatan',
-              suffixIcon: IconButton(
-                tooltip: 'Cari',
-                onPressed: _busy ? null : () => _run(_load),
-                icon: const Icon(Icons.search),
-              ),
+        ),
+      ),
+      const SizedBox(height: 10),
+      Material(
+        color: Colors.white,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: const BorderSide(color: JournalStyle.line),
+        ),
+        child: ExpansionTile(
+          key: const PageStorageKey<String>('journal-filters'),
+          shape: const Border(),
+          collapsedShape: const Border(),
+          leading: const Icon(Icons.tune_outlined),
+          title: const Text('Filter catatan'),
+          subtitle: _filteredResults
+              ? const Text('Filter pencarian aktif')
+              : null,
+          childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+          children: [
+            if (widget.plantId == null)
+              _filter('Semua tanaman', _plantId, [
+                for (final plant in _plants)
+                  DropdownMenuItem(
+                    value: plant.id,
+                    child: Text(plant.namaPanggilan),
+                  ),
+              ], (value) => _plantId = value),
+            _filter(
+              'Semua aktivitas',
+              _activity,
+              journalOptions(_choices.activities),
+              (value) => _activity = value,
             ),
-          ),
-          const SizedBox(height: 10),
-          Material(
-            color: Colors.white,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(14),
-              side: const BorderSide(color: JournalStyle.line),
+            _filter(
+              'Semua kondisi',
+              _health,
+              journalOptions(_choices.healthStatuses),
+              (value) => _health = value,
             ),
-            child: ExpansionTile(
-              shape: const Border(),
-              collapsedShape: const Border(),
-              leading: const Icon(Icons.tune_outlined),
-              title: const Text('Filter catatan'),
-              subtitle: _filteredResults
-                  ? const Text('Filter pencarian aktif')
-                  : null,
-              childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-              children: [
-                if (widget.plantId == null)
-                  _filter('Semua tanaman', _plant, [
-                    for (final plant in _plants)
-                      DropdownMenuItem(
-                        value: plant['id'].toString(),
-                        child: Text(plant['nama_panggilan'] as String),
-                      ),
-                  ], (value) => _plant = value),
-                _filter(
-                  'Semua aktivitas',
-                  _activity,
-                  journalOptions(_choices, 'activities'),
-                  (value) => _activity = value,
-                ),
-                _filter(
-                  'Semua kondisi',
-                  _health,
-                  journalOptions(_choices, 'health_statuses'),
-                  (value) => _health = value,
-                ),
-                TextButton(
-                  onPressed: _busy ? null : _resetFilters,
-                  child: const Text('Atur ulang pencarian dan filter'),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 14),
-          if (_busy)
-            const LinearProgressIndicator(semanticsLabel: 'Memuat jurnal'),
-          if (_error != null) ...[
-            _errorText(),
-            OutlinedButton(
-              onPressed: _busy ? null : () => _run(_load),
-              child: const Text('Coba lagi'),
+            TextButton(
+              onPressed: _busy ? null : _resetFilters,
+              child: const Text('Atur ulang pencarian dan filter'),
             ),
           ],
-          if (!_busy && _error == null && _logs.isEmpty)
-            Container(
-              decoration: JournalStyle.panel(JournalStyle.soft),
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                children: [
-                  const Icon(Icons.eco_outlined, color: JournalStyle.leaf),
-                  const SizedBox(height: 8),
-                  Text(
-                    _filteredResults
-                        ? 'Tidak ada catatan yang cocok.'
-                        : 'Belum ada catatan jurnal.',
-                  ),
-                  if (!_filteredResults)
-                    TextButton(
-                      onPressed: _canCreate ? _edit : null,
-                      child: const Text('Buat catatan pertama'),
-                    ),
-                ],
-              ),
-            ),
-          for (final log in _logs) _card(context, log),
-        ],
+        ),
       ),
-    );
-  }
-
-  Widget _card(BuildContext context, JournalData log) {
-    final occurred = DateTime.parse(log['occurred_at'] as String).toLocal();
-    final localizations = MaterialLocalizations.of(context);
-    final date = localizations.formatMediumDate(occurred);
-    final time = localizations.formatTimeOfDay(
-      TimeOfDay.fromDateTime(occurred),
-    );
-    final photo = log['photo'] as String?;
-    final details = <String>[
-      for (final key in ['plant_species', 'plant_type', 'health_tags', 'notes'])
-        if ((log[key] as String?)?.isNotEmpty ?? false) log[key] as String,
-      if (log['water_volume_ml'] != null) "${log['water_volume_ml']} mL",
-      if ((log['fertilizer_type'] as String?)?.isNotEmpty ?? false)
-        "Pupuk: ${log['fertilizer_type']}",
-      if (log['weather_temperature_c'] != null)
-        "${log['weather_temperature_c']} °C",
-      if (log['weather_humidity_percent'] != null)
-        "Kelembapan ${log['weather_humidity_percent']}%",
-      if (log['weather_rainfall_mm'] != null)
-        "Hujan ${log['weather_rainfall_mm']} mm",
+      const SizedBox(height: 14),
+      if (_busy) const LinearProgressIndicator(semanticsLabel: 'Memuat jurnal'),
+      if (_error != null) ...[
+        _errorText(context),
+        OutlinedButton(
+          onPressed: _busy ? null : _refresh,
+          child: const Text('Coba lagi'),
+        ),
+      ],
+      if (!_busy && _error == null && _logs.isEmpty)
+        Container(
+          decoration: JournalStyle.panel(JournalStyle.soft),
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            children: [
+              const Icon(Icons.eco_outlined, color: JournalStyle.leaf),
+              const SizedBox(height: 8),
+              Text(
+                _filteredResults
+                    ? 'Tidak ada catatan yang cocok.'
+                    : 'Belum ada catatan jurnal.',
+              ),
+            ],
+          ),
+        ),
     ];
-    const placeholder = ColoredBox(
-      color: JournalStyle.soft,
-      child: Center(child: Icon(Icons.eco_outlined, color: JournalStyle.leaf)),
-    );
-    return Container(
-      decoration: JournalStyle.panel(),
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(12),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(8),
-            child: SizedBox.square(
-              dimension: 64,
-              child: photo == null || photo.isEmpty
-                  ? placeholder
-                  : Image.network(
-                      _api.photoUri(photo).toString(),
-                      fit: BoxFit.cover,
-                      semanticLabel: "Foto ${log['plant_name']}",
-                      errorBuilder: (_, _, _) => placeholder,
-                    ),
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  log['plant_name'] as String,
-                  style: const TextStyle(
-                    color: JournalStyle.leaf,
-                    fontSize: 17,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  "$date, $time · ${log['activity_display']}",
-                  style: const TextStyle(
-                    color: JournalStyle.muted,
-                    fontSize: 13,
-                  ),
-                ),
-                if (log['health_status'] != 'unknown')
-                  Padding(
-                    padding: const EdgeInsets.only(top: 8),
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: JournalStyle.soft,
-                        borderRadius: BorderRadius.circular(99),
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 9,
-                          vertical: 4,
-                        ),
-                        child: Text(
-                          log['health_status_display'] as String,
-                          style: const TextStyle(color: JournalStyle.leaf),
-                        ),
-                      ),
-                    ),
-                  ),
-                if (details.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 8),
-                    child: Text(details.join('\n')),
-                  ),
-                if (_pendingDelete == log['id']) ...[
-                  const SizedBox(height: 8),
-                  Semantics(
-                    liveRegion: true,
-                    child: const Text('Hapus permanen catatan ini?'),
-                  ),
-                  Wrap(
-                    spacing: 8,
-                    children: [
-                      TextButton(
-                        onPressed: _busy
-                            ? null
-                            : () {
-                                setState(() => _pendingDelete = null);
-                                _notice('Penghapusan dibatalkan.');
-                              },
-                        child: const Text('Urungkan'),
-                      ),
-                      OutlinedButton(
-                        onPressed: _busy
-                            ? null
-                            : () => _confirmDelete(log['id'] as String),
-                        child: const Text('Hapus permanen'),
-                      ),
-                    ],
-                  ),
-                ] else
-                  Wrap(
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      OutlinedButton(
-                        onPressed: _busy ? null : () => _edit(log),
-                        child: const Text('Ubah'),
-                      ),
-                      PopupMenuButton<String>(
-                        tooltip: 'Opsi catatan',
-                        enabled: !_busy && !widget.account.busy,
-                        onSelected: (_) => setState(
-                          () => _pendingDelete = log['id'] as String,
-                        ),
-                        itemBuilder: (_) => const [
-                          PopupMenuItem(value: 'delete', child: Text('Hapus')),
-                        ],
-                      ),
-                    ],
-                  ),
-              ],
-            ),
-          ),
-        ],
+    return RefreshIndicator(
+      onRefresh: _refresh,
+      child: ListView.builder(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+        itemCount: _logs.length + 1,
+        itemBuilder: (context, index) {
+          if (index == 0) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: controls,
+            );
+          }
+          final log = _logs[index - 1];
+          return JournalEntryCard(
+            key: ValueKey(log.id),
+            entry: log,
+            photoUri: _api.photoUri,
+            confirmingDelete: _pendingDelete == log.id,
+            onEdit: _busy ? null : () => _edit(log),
+            onDeleteRequested: _busy
+                ? null
+                : () => setState(() => _pendingDelete = log.id),
+            onCancelDelete: _busy
+                ? null
+                : () => setState(() => _pendingDelete = null),
+            onConfirmDelete: _busy ? null : () => _delete(log.id),
+          );
+        },
       ),
     );
   }

@@ -1,3 +1,4 @@
+import 'package:floranity_mobile/koleksi/models/tanaman.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
@@ -5,17 +6,24 @@ import '../journal_api.dart';
 import '../models/journal_data.dart';
 import '../theme/journal_style.dart';
 
-List<DropdownMenuItem<String>> journalOptions(
-  JournalData choices,
-  String key,
-) => (choices[key] as List? ?? [])
-    .map(
-      (entry) => DropdownMenuItem<String>(
-        value: entry['value'] as String,
-        child: Text(entry['label'] as String),
-      ),
-    )
-    .toList();
+List<DropdownMenuItem<String>> journalOptions(List<JournalChoice> choices) => [
+  for (final choice in choices)
+    DropdownMenuItem(value: choice.value, child: Text(choice.label)),
+];
+
+enum _JournalField {
+  name('Nama tanaman', 150),
+  species('Nama ilmiah', 200),
+  type('Jenis tanaman', 100),
+  water('Volume air (mL)', 9),
+  fertilizer('Jenis pupuk', 120),
+  tags('Pengamatan (pisahkan dengan koma)', 250),
+  notes('Catatan', null);
+
+  const _JournalField(this.label, this.limit);
+  final String label;
+  final int? limit;
+}
 
 class JournalForm extends StatefulWidget {
   const JournalForm({
@@ -28,10 +36,10 @@ class JournalForm extends StatefulWidget {
   });
 
   final JournalApi api;
-  final JournalData choices;
-  final List<JournalData> plants;
-  final JournalData? log;
-  final JournalData? initialPlant;
+  final JournalChoices choices;
+  final List<Tanaman> plants;
+  final JournalEntry? log;
+  final Tanaman? initialPlant;
 
   @override
   State<JournalForm> createState() => _JournalFormState();
@@ -40,16 +48,9 @@ class JournalForm extends StatefulWidget {
 class _JournalFormState extends State<JournalForm> {
   static const _unlinkedPlant = 0;
   final _form = GlobalKey<FormState>();
-  static const _fields = {
-    'plant_name': ('Nama tanaman', 150),
-    'plant_species': ('Nama ilmiah', 200),
-    'plant_type': ('Jenis tanaman', 100),
-    'water_volume_ml': ('Volume air (mL)', 9),
-    'fertilizer_type': ('Jenis pupuk', 120),
-    'health_tags': ('Pengamatan (pisahkan dengan koma)', 250),
-    'notes': ('Catatan', null),
-  };
-  late final Map<String, TextEditingController> _controllers;
+  late final Map<_JournalField, TextEditingController> _controllers;
+  late final List<JournalChoice> _activities;
+  late final List<JournalChoice> _healthStatuses;
   late DateTime _occurred;
   late String? _activity;
   late String _health;
@@ -73,25 +74,59 @@ class _JournalFormState extends State<JournalForm> {
   void initState() {
     super.initState();
     final log = widget.log;
-    _controllers = {
-      for (final field in _fields.keys)
-        field: TextEditingController(text: log?[field]?.toString() ?? ''),
+    final initialValues = {
+      _JournalField.name: log?.plantName,
+      _JournalField.species: log?.plantSpecies,
+      _JournalField.type: log?.plantType,
+      _JournalField.water: log?.waterVolume,
+      _JournalField.fertilizer: log?.fertilizer,
+      _JournalField.tags: log?.healthTags,
+      _JournalField.notes: log?.notes,
     };
-    _activity = log?['activity'] as String?;
-    _health = log?['health_status'] as String? ?? 'unknown';
-    _plant = log?['plant'] as int?;
-    if (!widget.plants.any((plant) => plant['id'] == _plant)) _plant = null;
-    if (widget.initialPlant case final plant?) {
-      _plant = plant['id'] as int;
-      _controllers['plant_name']!.text = plant['nama_panggilan'] as String;
-      _controllers['plant_species']!.text =
-          plant['nama_ilmiah'] as String? ?? '';
-    }
-    _occurred = log == null
-        ? DateTime.now()
-        : DateTime.parse(log['occurred_at'] as String).toLocal();
+    _controllers = {
+      for (final field in _JournalField.values)
+        field: TextEditingController(text: initialValues[field]),
+    };
+    _activity = log?.activity;
+    _health = log?.health ?? 'unknown';
+    _activities = [
+      ...widget.choices.activities,
+      if (log != null &&
+          !widget.choices.activities.any(
+            (choice) => choice.value == log.activity,
+          ))
+        JournalChoice(log.activity, log.activityLabel),
+    ];
+    _healthStatuses = [
+      ...widget.choices.healthStatuses,
+      if (!widget.choices.healthStatuses.any(
+        (choice) => choice.value == _health,
+      ))
+        JournalChoice(_health, log?.healthLabel ?? 'Tidak diketahui'),
+    ];
+    _plant = log?.plantId;
+    if (widget.initialPlant case final plant?) _selectPlant(plant.id);
+    _occurred = log?.occurredAt ?? DateTime.now();
     _originalDraft = _draft;
   }
+
+  void _selectPlant(int? id) {
+    _plant = id == _unlinkedPlant ? null : id;
+    final original = widget.log;
+    if (_plant != null && original != null && original.plantId == _plant) {
+      _controllers[_JournalField.name]!.text = original.plantName;
+      _controllers[_JournalField.species]!.text = original.plantSpecies;
+      return;
+    }
+    final plant = widget.plants
+        .where((plant) => plant.id == _plant)
+        .firstOrNull;
+    if (plant == null) return;
+    _controllers[_JournalField.name]!.text = plant.namaPanggilan;
+    _controllers[_JournalField.species]!.text = plant.namaIlmiah;
+  }
+
+  String _text(_JournalField field) => _controllers[field]!.text.trim();
 
   @override
   void dispose() {
@@ -162,20 +197,25 @@ class _JournalFormState extends State<JournalForm> {
       _error = null;
     });
     try {
-      final fields = <String, dynamic>{
-        for (final entry in _controllers.entries)
-          entry.key: entry.value.text.trim(),
+      final log = widget.log;
+      final linkChanged = log?.plantId != _plant;
+      // The API copies the collection name and species for new linked entries.
+      final sendPlantIdentity = _plant == null || (log != null && linkChanged);
+      final volume = _text(_JournalField.water);
+      await widget.api.save(log?.id, {
+        if (log == null || linkChanged) 'plant': _plant,
+        if (sendPlantIdentity) 'plant_name': _text(_JournalField.name),
+        if (sendPlantIdentity) 'plant_species': _text(_JournalField.species),
+        'plant_type': _text(_JournalField.type),
+        'water_volume_ml': volume.isEmpty ? null : volume.replaceAll(',', '.'),
+        'fertilizer_type': _text(_JournalField.fertilizer),
+        'health_tags': _text(_JournalField.tags),
+        'notes': _text(_JournalField.notes),
         'occurred_at': _occurred.toUtc().toIso8601String(),
-        'plant': _plant,
-        'activity': _activity,
-        'health_status': _health,
+        if (log?.activity != _activity) 'activity': _activity,
+        if (log?.health != _health) 'health_status': _health,
         if (_removePhoto) 'remove_photo': true,
-      };
-      final volume = fields['water_volume_ml'] as String;
-      fields['water_volume_ml'] = volume.isEmpty
-          ? null
-          : volume.replaceAll(',', '.');
-      await widget.api.save(widget.log?['id'] as String?, fields);
+      });
       if (mounted) Navigator.pop(context, true);
     } catch (error) {
       if (!mounted) return;
@@ -186,33 +226,36 @@ class _JournalFormState extends State<JournalForm> {
     }
   }
 
-  Widget _field(String key) {
-    final (label, limit) = _fields[key]!;
-    final isWater = key == 'water_volume_ml';
+  Widget _field(_JournalField field) {
+    final isWater = field == _JournalField.water;
+    final linkedIdentity =
+        _plant != null &&
+        (field == _JournalField.name || field == _JournalField.species);
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: TextFormField(
         enabled: !_saving,
-        controller: _controllers[key],
-        maxLength: limit,
-        maxLines: key == 'notes' ? 4 : 1,
+        controller: _controllers[field],
+        readOnly: linkedIdentity,
+        maxLength: linkedIdentity ? null : field.limit,
+        maxLines: field == _JournalField.notes ? 4 : 1,
         keyboardType: isWater
             ? const TextInputType.numberWithOptions(decimal: true)
             : null,
         decoration: InputDecoration(
-          labelText: label,
+          labelText: field.label,
           counterText: '',
           helperText: isWater ? 'Opsional. Contoh: 250,5 mL.' : null,
         ),
         validator: (value) {
-          final text = value!.trim();
-          if (key == 'plant_name' && text.isEmpty) {
+          final text = value?.trim() ?? '';
+          if (field == _JournalField.name && !linkedIdentity && text.isEmpty) {
             return 'Masukkan nama tanaman.';
           }
           if (isWater &&
               text.isNotEmpty &&
               !RegExp(r'^\d{1,6}([.,]\d{1,2})?$').hasMatch(text)) {
-            return 'Masukkan 0–999999,99 mL dengan maksimal dua angka desimal.';
+            return 'Masukkan 0-999999,99 mL dengan maksimal dua angka desimal.';
           }
           return null;
         },
@@ -222,7 +265,7 @@ class _JournalFormState extends State<JournalForm> {
 
   Widget _section(IconData icon, String title, List<Widget> children) =>
       Container(
-        decoration: JournalStyle.panel(const Color(0xfffffefa)),
+        decoration: JournalStyle.panel(),
         margin: const EdgeInsets.only(bottom: 12),
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -275,6 +318,7 @@ class _JournalFormState extends State<JournalForm> {
         child: Scaffold(
           appBar: AppBar(
             title: Text(editing ? 'Ubah catatan' : 'Tambah catatan'),
+            leading: BackButton(onPressed: _cancel),
           ),
           body: DecoratedBox(
             decoration: JournalStyle.background,
@@ -320,32 +364,26 @@ class _JournalFormState extends State<JournalForm> {
                                 ),
                                 for (final plant in widget.plants)
                                   DropdownMenuItem(
-                                    value: plant['id'] as int,
-                                    child: Text(
-                                      plant['nama_panggilan'] as String,
-                                    ),
+                                    value: plant.id,
+                                    child: Text(plant.namaPanggilan),
+                                  ),
+                                if (_plant case final id?
+                                    when !widget.plants.any(
+                                      (plant) => plant.id == id,
+                                    ))
+                                  DropdownMenuItem(
+                                    value: id,
+                                    child: const Text('Tanaman tertaut'),
                                   ),
                               ],
                               onChanged: _saving || widget.initialPlant != null
                                   ? null
-                                  : (id) => setState(() {
-                                      _plant = id == _unlinkedPlant ? null : id;
-                                      if (_plant != null) {
-                                        final plant = widget.plants.firstWhere(
-                                          (plant) => plant['id'] == id,
-                                        );
-                                        _controllers['plant_name']!.text =
-                                            plant['nama_panggilan'] as String;
-                                        _controllers['plant_species']!.text =
-                                            plant['nama_ilmiah'] as String? ??
-                                            '';
-                                      }
-                                    }),
+                                  : (id) => setState(() => _selectPlant(id)),
                             ),
                             const SizedBox(height: 12),
-                            _field('plant_name'),
-                            _field('plant_species'),
-                            _field('plant_type'),
+                            _field(_JournalField.name),
+                            _field(_JournalField.species),
+                            _field(_JournalField.type),
                             Material(
                               type: MaterialType.transparency,
                               child: ListTile(
@@ -362,10 +400,7 @@ class _JournalFormState extends State<JournalForm> {
                               decoration: const InputDecoration(
                                 labelText: 'Aktivitas',
                               ),
-                              items: journalOptions(
-                                widget.choices,
-                                'activities',
-                              ),
+                              items: journalOptions(_activities),
                               onChanged: _saving
                                   ? null
                                   : (value) => _activity = value,
@@ -378,30 +413,26 @@ class _JournalFormState extends State<JournalForm> {
                           Icons.spa_outlined,
                           'Kesehatan dan perawatan',
                           [
-                            _field('water_volume_ml'),
-                            _field('fertilizer_type'),
+                            _field(_JournalField.water),
+                            _field(_JournalField.fertilizer),
                             DropdownButtonFormField<String>(
                               isExpanded: true,
                               initialValue: _health,
                               decoration: const InputDecoration(
                                 labelText: 'Kondisi tanaman',
                               ),
-                              items: journalOptions(
-                                widget.choices,
-                                'health_statuses',
-                              ),
+                              items: journalOptions(_healthStatuses),
                               onChanged: _saving
                                   ? null
                                   : (value) => _health = value!,
                             ),
                             const SizedBox(height: 12),
-                            _field('health_tags'),
+                            _field(_JournalField.tags),
                           ],
                         ),
                         _section(Icons.notes_outlined, 'Foto dan catatan', [
-                          _field('notes'),
-                          if ((widget.log?['photo'] as String?)?.isNotEmpty ??
-                              false)
+                          _field(_JournalField.notes),
+                          if (widget.log?.photo?.isNotEmpty ?? false)
                             Material(
                               type: MaterialType.transparency,
                               child: CheckboxListTile(
@@ -427,7 +458,7 @@ class _JournalFormState extends State<JournalForm> {
                           onPressed: _saving ? null : _save,
                           child: Text(
                             _saving
-                                ? 'Menyimpan…'
+                                ? 'Menyimpan.'
                                 : editing
                                 ? 'Simpan perubahan'
                                 : 'Simpan catatan',

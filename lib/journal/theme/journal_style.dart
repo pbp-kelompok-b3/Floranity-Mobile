@@ -1,11 +1,12 @@
+import 'package:floranity_mobile/koleksi/theme/koleksi_theme.dart';
 import 'package:flutter/material.dart';
 
 class JournalStyle {
-  static const leaf = Color(0xff244d3b);
+  static const leaf = KoleksiColors.leaf;
   static const olive = Color(0xff657549);
   static const muted = Color(0xff5f6e62);
-  static const paper = Color(0xfff7f7ef);
-  static const soft = Color(0xffeef3e6);
+  static const paper = KoleksiColors.paper;
+  static const soft = KoleksiColors.leafLight;
   static const line = Color(0xffdce4d8);
 
   static const heading = TextStyle(
@@ -25,11 +26,12 @@ class JournalStyle {
     ),
   );
 
-  static BoxDecoration panel([Color color = Colors.white]) => BoxDecoration(
-    color: color,
-    borderRadius: BorderRadius.circular(16),
-    border: Border.all(color: line),
-  );
+  static BoxDecoration panel([Color color = KoleksiColors.surface]) =>
+      BoxDecoration(
+        color: color,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: line),
+      );
 
   static ThemeData theme(BuildContext context) {
     final base = Theme.of(context);
@@ -38,16 +40,16 @@ class JournalStyle {
       borderSide: const BorderSide(color: line),
     );
     return base.copyWith(
-      colorScheme: ColorScheme.fromSeed(seedColor: leaf).copyWith(
+      colorScheme: base.colorScheme.copyWith(
         primary: leaf,
         onPrimary: Colors.white,
-        onSurface: const Color(0xff1e3026),
-        surface: const Color(0xfffffefa),
+        onSurface: KoleksiColors.ink,
+        surface: KoleksiColors.surface,
         onSurfaceVariant: muted,
       ),
-      inputDecorationTheme: InputDecorationTheme(
+      inputDecorationTheme: base.inputDecorationTheme.copyWith(
         filled: true,
-        fillColor: const Color(0xfffffefa),
+        fillColor: KoleksiColors.surface,
         border: border,
         enabledBorder: border,
         focusedBorder: border.copyWith(
@@ -58,15 +60,15 @@ class JournalStyle {
           vertical: 14,
         ),
       ),
-      appBarTheme: const AppBarThemeData(
-        backgroundColor: paper,
-        foregroundColor: leaf,
-      ),
       filledButtonTheme: FilledButtonThemeData(
-        style: FilledButton.styleFrom(
-          minimumSize: const Size(0, 48),
-          shape: const StadiumBorder(),
+        style: (base.filledButtonTheme.style ?? const ButtonStyle()).copyWith(
+          minimumSize: const WidgetStatePropertyAll(Size(0, 48)),
         ),
+      ),
+      appBarTheme: base.appBarTheme.copyWith(
+        backgroundColor: KoleksiColors.surface,
+        foregroundColor: leaf,
+        elevation: 0,
       ),
     );
   }
