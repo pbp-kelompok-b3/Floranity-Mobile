@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<full-backup-content>
+    <exclude domain="sharedpref" path="FloranitySession.xml" />
+    <exclude domain="sharedpref" path="FlutterSecureKeyStorage:FloranitySession.xml" />
+    <exclude domain="sharedpref" path="FlutterSecureStorageConfiguration:FloranitySession.xml" />
+</full-backup-content>

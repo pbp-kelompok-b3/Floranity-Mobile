@@ -12,7 +12,9 @@ Aplikasi mobile ini dibangun menggunakan **Flutter** sebagai pengembangan lintas
 * **Tautan Desain Figma:** [Figma Floranity UI/UX](https://www.figma.com/design/qbUWPRG2hfBVHtiduK0h2W/Floranity---UI-UX?node-id=0-1&t=jYRySARAl85jCrX0-1)
 * **Tautan Unduh APK (GitHub Release):** 
 * **Tautan Unduh APK (Bitrise):** 
-* **Tautan Video Promosi:** 
+* **Tautan Video Promosi (YouTube):** [Floranity Introduction (YouTube)](https://youtu.be/Ln-avH2hSjE)
+* **Tautan Video Promosi (Drive):** [Floranity Introduction (Drive)](https://drive.google.com/file/d/1mDYn3GSvrRA1N4sWfOI4yo1dzTr_j3JR/view?usp=sharing)
+
 ---
 
 ## Anggota Kelompok - B03

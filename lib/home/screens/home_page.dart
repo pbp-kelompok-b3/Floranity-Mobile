@@ -39,6 +39,11 @@ class HomePage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final account = context.watch<AccountController>();
+    if (account.restoring) {
+      return const Center(
+        child: CircularProgressIndicator(semanticsLabel: 'Memulihkan sesi'),
+      );
+    }
     final profile = account.profile;
     if (profile == null) {
       return HomeLayout(
