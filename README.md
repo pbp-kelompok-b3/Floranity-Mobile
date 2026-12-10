@@ -10,8 +10,8 @@ Aplikasi mobile ini dibangun menggunakan **Flutter** sebagai pengembangan lintas
 
 * **Tautan Deployment Web (PWS):** [Floranity Web (PWS)](https://pws.cs.ui.ac.id/rama.sanjaya/floranity)
 * **Tautan Desain Figma:** [Figma Floranity UI/UX](https://www.figma.com/design/qbUWPRG2hfBVHtiduK0h2W/Floranity---UI-UX?node-id=0-1&t=jYRySARAl85jCrX0-1)
-* **Tautan Unduh APK (GitHub Release):** 
-* **Tautan Unduh APK (Bitrise):** 
+* **Tautan Unduh APK (GitHub Release):** [Release Installation](https://github.com/pbp-kelompok-b3/Floranity-Mobile/releases/tag/v1.0.1)
+* **Tautan Unduh APK (Bitrise):** [Bitrise Installation](https://app.bitrise.io/app/bb0f0f21-714c-42ea-80a4-693277e49f01/installable-artifacts/554be8958350bf3d/public-install-page/dc9d702d57caadc7b6ab170c612d0b55)
 * **Tautan Video Promosi (YouTube):** [Floranity Introduction (YouTube)](https://youtu.be/Ln-avH2hSjE)
 * **Tautan Video Promosi (Drive):** [Floranity Introduction (Drive)](https://drive.google.com/file/d/1mDYn3GSvrRA1N4sWfOI4yo1dzTr_j3JR/view?usp=sharing)
 
