@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:floranity_mobile/akun/akun_page.dart';
 import 'package:floranity_mobile/forum/forum_page.dart';
@@ -9,7 +10,10 @@ import 'package:floranity_mobile/schedule/schedule_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
-  setUp(() => SharedPreferences.setMockInitialValues({}));
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+    FlutterSecureStorage.setMockInitialValues({});
+  });
 
   testWidgets(
     'Onboarding advances through all 3 slides and enters Beranda on Buka Floranity',

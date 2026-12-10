@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:provider/provider.dart';
@@ -5,6 +6,7 @@ import 'package:floranity_mobile/akun/account_controller.dart';
 import 'package:floranity_mobile/akun/screens/profile_screen.dart';
 import 'package:floranity_mobile/akun/services/account_api.dart';
 import 'package:floranity_mobile/akun/services/django_session.dart';
+import 'package:floranity_mobile/akun/services/session_store.dart';
 import 'package:floranity_mobile/akun/akun_page.dart';
 import 'package:floranity_mobile/forum/forum_page.dart';
 import 'package:floranity_mobile/forum/services/forum_api.dart';
@@ -22,15 +24,26 @@ void main() {
 }
 
 class MyApp extends StatelessWidget {
-  const MyApp({super.key, this.accountApi});
+  const MyApp({super.key, this.accountApi, this.sessionStore});
 
   final AccountApi? accountApi;
+  final SessionStore? sessionStore;
 
   @override
   Widget build(BuildContext context) {
     return ChangeNotifierProvider(
-      create: (_) =>
-          AccountController(accountApi ?? AccountApi(DjangoSession())),
+      lazy: false,
+      create: (_) {
+        final api = accountApi ?? AccountApi(DjangoSession());
+        final url = api.session.baseUrl;
+        return AccountController(
+          api,
+          sessionStore:
+              sessionStore ??
+              (accountApi == null ? SecureSessionStore.forMobile(url) : null),
+          restoreBrowserSession: kIsWeb && url.origin == Uri.base.origin,
+        )..restoreSession();
+      },
       child: Provider<ForumApiClient>(
         create: (context) =>
             ForumApiClient(context.read<AccountController>().api.session),

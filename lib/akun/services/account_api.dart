@@ -18,6 +18,11 @@ class AccountApiException implements Exception {
   final int? statusCode;
   final Map<String, String> fields;
 
+  bool get isUnauthenticated =>
+      statusCode == 401 ||
+      (statusCode == 403 &&
+          DjangoSession.isMissingAuthentication(fields['detail']));
+
   @override
   String toString() => message;
 }

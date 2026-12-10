@@ -33,6 +33,21 @@ class DjangoSession extends http.BaseClient {
   int _revision = 0;
 
   int get revision => _revision;
+  String? get sessionId => _cookies['sessionid'];
+
+  bool restoreSessionId(String id) {
+    if (id.isEmpty || id.length > 256 || _invalidSessionId.hasMatch(id)) {
+      return false;
+    }
+    _cookies['sessionid'] = id;
+    return true;
+  }
+
+  static final _invalidSessionId = RegExp(r'[^a-zA-Z0-9_-]');
+
+  static bool isMissingAuthentication(Object? detail) =>
+      detail == 'Authentication credentials were not provided.' ||
+      detail == 'Data autentikasi tidak diberikan.';
 
   VoidCallback? onSessionExpired;
   bool _authenticated = false;
@@ -165,9 +180,7 @@ class DjangoSession extends http.BaseClient {
           final detail = payload is Map ? payload['detail'] : null;
           if (detail is String && detail.startsWith('CSRF Failed:')) {
             _csrf = null;
-          } else if (_authenticated &&
-              (detail == 'Authentication credentials were not provided.' ||
-                  detail == 'Data autentikasi tidak diberikan.')) {
+          } else if (_authenticated && isMissingAuthentication(detail)) {
             onSessionExpired?.call();
           }
         } on FormatException {
